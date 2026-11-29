@@ -6,6 +6,7 @@ const files = {
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/catalog.js': ['catalog.js', 'text/javascript; charset=utf-8'],
+  '/plant-climate.js': ['plant-climate.js', 'text/javascript; charset=utf-8'],
   '/workbook.js': ['workbook.js', 'text/javascript; charset=utf-8'],
   '/photos.js': ['photos.js', 'text/javascript; charset=utf-8'],
   '/growth.js': ['growth.js', 'text/javascript; charset=utf-8'],

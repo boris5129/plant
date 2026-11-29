@@ -26,7 +26,7 @@
       <p>초기 도감과 첨부 관리표에서 찾아 내 식물에 추가하세요.</p>
       <div class="controls">
         <label>목록
-          <select id="source"><option value="catalog">초기 도감 · 20종</option><option value="original">첨부 관리표 · 43개</option></select>
+          <select id="source"><option value="catalog">기본 도감 · 20종</option><option value="extended">추가 국내 식물 · 100종</option><option value="original">첨부 관리표 · 43개</option></select>
         </label>
         <label>식물 검색
           <input id="search" type="search" placeholder="식물 이름">
@@ -106,6 +106,7 @@
       <button id="tab-care" data-tab="care" type="button" role="tab" aria-controls="panel-care">관리</button>
       <button id="tab-growth" data-tab="growth" type="button" role="tab" aria-controls="panel-growth">성장</button>
       <button id="tab-settings" data-tab="settings" type="button" role="tab" aria-controls="panel-settings">관리조건</button>
+      <button id="tab-climate" data-tab="climate" type="button" role="tab" aria-controls="panel-climate">계절·환경</button>
     </div>
     <section id="panel-status" role="tabpanel" aria-labelledby="tab-status">
       <div id="plant-snapshot" class="snapshot"></div>
@@ -176,6 +177,24 @@
       <dl id="owned-care-guide" class="care-details"></dl>
       <p id="owned-care-source" class="meta"></p>
       <button id="edit-owned-detail" class="secondary" type="button">관리조건 수정</button>
+    </section>
+    <section id="panel-climate" role="tabpanel" aria-labelledby="tab-climate" hidden>
+      <h3>기본 환경 민감도</h3>
+      <p class="meta">식물 유형별 보수적 기본값입니다. 실제 품종·화분·지역에 따라 달라질 수 있습니다.</p>
+      <dl id="climate-overview" class="care-details"></dl>
+      <h3>계절별 기본 관리</h3>
+      <label>계절 선택<select id="climate-season"><option value="spring">봄</option><option value="summer">여름</option><option value="autumn">가을</option><option value="winter">겨울</option></select></label>
+      <p id="climate-season-note"></p>
+      <h3>현재 환경으로 관리 추천</h3>
+      <p class="meta">현재 최저 기온·습도·흙 상태를 입력하면 보호 장소나 물주기 조치를 안내합니다. 실시간 날씨는 아직 연결되어 있지 않습니다.</p>
+      <div class="environment-inputs">
+        <label>예상 최저 기온 (°C)<input id="environment-temperature" type="number" step="0.5" placeholder="예: 8"></label>
+        <label>현재 공기 습도 (%)<input id="environment-humidity" type="number" min="0" max="100" step="1" placeholder="예: 35"></label>
+        <label>화분 흙 상태<select id="environment-soil"><option value="unknown">모름</option><option value="dry">말라 있음</option><option value="normal">적당함</option><option value="wet">젖어 있음</option></select></label>
+      </div>
+      <button id="evaluate-environment" type="button">관리 방법 확인</button>
+      <ul id="environment-result" class="rows" aria-live="polite"></ul>
+      <div id="climate-sources" class="meta"></div>
     </section>
   </dialog>
   <dialog id="editor">

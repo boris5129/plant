@@ -126,9 +126,15 @@ textarea { font: inherit; color: inherit; background: white; border: 1px solid #
 #panel-status .photo-control { min-width: 0; }
 #photo-file { min-width: 0; font-size: .875rem; }
 #plant-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 14px 0 18px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+#plant-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 #plant-tabs button { padding: 6px 3px; background: white; color: var(--green); border-color: transparent; font-size: .92rem; }
 #plant-tabs [aria-selected="true"] { background: var(--accent-soft); border-color: #8ad3aa; color: var(--accent-ink); }
 .snapshot, .growth-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin: 10px 0; }
+.environment-inputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+#panel-climate h3 { margin: 18px 0 8px; }
+#climate-season-note { margin: 8px 0 14px; padding: 12px; border-radius: 8px; background: #eef5ee; }
+#climate-sources { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+#climate-sources a { color: var(--green); }
 .metric { padding: 10px; background: #f5f7f8; border: 1px solid var(--border); border-radius: 8px; min-width: 0; overflow-wrap: anywhere; }
 .metric strong, .metric span { display: block; }
 .growth-trend { margin: 12px 0; overflow-wrap: anywhere; }
@@ -159,6 +165,8 @@ summary { cursor: pointer; color: var(--green); font-weight: 700; }
   #plant-snapshot .metric { padding: 9px; }
   .dashboard-header { align-items: center; }
   .dashboard-header > button { font-size: .875rem; padding: 7px; }
+  #plant-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .environment-inputs { grid-template-columns: 1fr; }
 }
 @media (min-width: 681px) and (max-width: 1000px) {
   #plant-snapshot { grid-template-columns: repeat(2, minmax(0, 1fr)); }

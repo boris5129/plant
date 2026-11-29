@@ -1,5 +1,6 @@
 import data from './original-data.js'
-import { plants, types, originalGroup, seasonalCare, careFor, recommendationFor } from './catalog.js'
+import { corePlants, plants, types, originalGroup, seasonalCare, careFor, recommendationFor } from './catalog.js'
+import { extraPlants, climateFor, climateSource } from './plant-climate.js'
 import { readPlantWorkbook } from './workbook.js'
 import { readPhoto, savePhoto, deletePhoto } from './photos.js'
 import { growthPhotoId, metric, showDashboardTrend, showGrowth } from './growth.js'
@@ -130,7 +131,16 @@ function openDetail(plant) {
     description.textContent = value
     return [term, description]
   }))
-  $('#care-source').textContent = `자료 · ${guide.source}${season ? ' · RHS 실내식물 계절 관리' : ''}`
+  const sourceLinks = climateSource().map(([label, url]) => {
+    const link = document.createElement('a')
+    link.href = url
+    link.target = '_blank'
+    link.rel = 'noreferrer'
+    link.textContent = label
+    return link
+  })
+  $('#care-source').replaceChildren(document.createTextNode(`참고 자료 · ${guide.source}${season ? ' · 계절별 공통 기준' : ''} · `),
+    ...sourceLinks.flatMap((link, index) => index ? [document.createTextNode(' · '), link] : [link]))
   const detail = $('#plant-detail')
   $('#add-detail').onclick = () => {
     detail.close()
@@ -141,7 +151,7 @@ function openDetail(plant) {
 
 function renderCatalog() {
   const search = searchable($('#search').value)
-  const entries = $('#source').value === 'catalog' ? plants : originals
+  const entries = { catalog: corePlants, extended: extraPlants, original: originals }[$('#source').value] ?? corePlants
   const matches = entries.filter((plant) => (!category.value || plant.group === category.value) &&
     [plant.name, plant.scientific, plant.aliases].some((value) => searchable(value).includes(search)))
   const season = $('#season').value
@@ -188,7 +198,7 @@ function selectTab(tab, focus = false) {
 tabs.forEach((tab, index) => {
   tab.addEventListener('click', () => selectTab(tab.dataset.tab))
   tab.addEventListener('keydown', (event) => {
-    const target = { ArrowLeft: (index + 3) % 4, ArrowRight: (index + 1) % 4, Home: 0, End: 3 }[event.key]
+    const target = { ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key]
     if (target === undefined) return
     event.preventDefault()
     selectTab(tabs[target].dataset.tab, true)
@@ -445,6 +455,77 @@ function renderDashboard(plant, entries) {
   showDashboardTrend(entries, today.slice(0, 7))
 }
 
+function renderClimatePanel(plant) {
+  const climate = climateFor(plant)
+  const values = {
+    '식물 유형': climate.label,
+    '냉해 참고 기준': `${climate.minTemp}°C · ${climate.cold}`,
+    '흙 건조 민감도': climate.soilDry,
+    '건조한 공기 민감도': `${climate.airDry} · 습도 ${climate.humidityMin}% 미만이면 점검`,
+    '추천 보호 장소': climate.place
+  }
+  $('#climate-overview').replaceChildren(...Object.entries(values).flatMap(([label, value]) => {
+    const term = document.createElement('dt')
+    const detail = document.createElement('dd')
+    term.textContent = label
+    detail.textContent = value
+    return [term, detail]
+  }))
+  const seasonInput = $('#climate-season')
+  const showSeason = () => { $('#climate-season-note').textContent = climate.seasons[seasonInput.value] }
+  seasonInput.onchange = showSeason
+  seasonInput.value = seasonInput.value || 'spring'
+  showSeason()
+  const check = plant.environmentCheck ?? {}
+  $('#environment-temperature').value = check.temperature ?? ''
+  $('#environment-humidity').value = check.humidity ?? ''
+  $('#environment-soil').value = check.soil ?? 'unknown'
+  const results = $('#environment-result')
+  results.replaceChildren()
+  $('#evaluate-environment').onclick = () => {
+    const temperature = $('#environment-temperature').value === '' ? null : Number($('#environment-temperature').value)
+    const humidity = $('#environment-humidity').value === '' ? null : Number($('#environment-humidity').value)
+    const soil = $('#environment-soil').value
+    const advice = []
+    if (temperature !== null && temperature < climate.minTemp) {
+      advice.push(`저온 주의: 입력한 ${temperature}°C가 기본 기준 ${climate.minTemp}°C보다 낮습니다. ${climate.place}`)
+    } else if (temperature !== null) {
+      advice.push(`온도: 입력한 ${temperature}°C는 기본 저온 기준(${climate.minTemp}°C) 이상입니다. 서리와 찬바람도 확인하세요.`)
+    }
+    if (humidity !== null && humidity < climate.humidityMin) {
+      advice.push(`공기 건조 주의: 습도 ${humidity}%입니다. 민감도는 ${climate.airDry}입니다. 주변 습도를 높이거나 습도 조절이 되는 공간을 검토하세요. 온실도 실제 습도를 확인하세요.`)
+    } else if (humidity !== null) {
+      advice.push(`공기 습도: 입력한 ${humidity}%는 참고 기준 ${climate.humidityMin}% 이상입니다.`)
+    }
+    if (soil === 'dry') advice.push(climate.soilDry.includes('약함')
+      ? `흙이 말랐고 건조 민감도는 ${climate.soilDry}입니다. 흙과 배수 상태를 확인해 물을 주세요. 흙 건조만으로 온실 이동을 권하지는 않습니다.`
+      : `흙이 말랐습니다. 토양 건조 민감도는 ${climate.soilDry}입니다. 뿌리 상태와 생장기를 확인하고 필요할 때 관수하세요.`)
+    if (soil === 'wet') advice.push('흙이 젖어 있습니다. 추가 관수는 미루고 배수구와 받침의 고인 물을 확인하세요.')
+    if (!advice.length) advice.push('온도·습도·흙 상태를 입력하면 현재 조건에 맞는 기본 권장을 보여줍니다.')
+    try {
+      updateOwnedDetail({ ...plant, environmentCheck: { temperature: $('#environment-temperature').value, humidity: $('#environment-humidity').value, soil } }, '환경 점검 결과를 저장했습니다.')
+      selectTab('climate')
+      results.replaceChildren(...advice.map((message) => {
+        const item = document.createElement('li')
+        item.className = 'routine-entry'
+        item.textContent = message
+        return item
+      }))
+    } catch {
+      $('#watering-status').textContent = '환경 점검 결과를 저장하지 못했습니다.'
+    }
+  }
+  const links = climateSource().map(([label, url]) => {
+    const link = document.createElement('a')
+    link.href = url
+    link.target = '_blank'
+    link.rel = 'noreferrer'
+    link.textContent = label
+    return link
+  })
+  $('#climate-sources').replaceChildren(...links.flatMap((link, index) => index ? [document.createTextNode(' · '), link] : [link]))
+}
+
 function openOwnedDetail(plant) {
   const dialog = $('#owned-detail')
   const opening = !dialog.open
@@ -485,6 +566,7 @@ function openOwnedDetail(plant) {
     return [term, content]
   }))
   $('#owned-care-source').textContent = recommend ? `기본 추천 자료 · ${recommend.source}` : '확인된 종별 추천값이 없습니다. 관리 내용을 직접 입력할 수 있습니다.'
+  renderClimatePanel(plant)
   $('#watering-status').textContent = ''
   renderRoutines(plant, plans)
   $('#edit-care-plans').onclick = () => {
@@ -677,7 +759,8 @@ function populatePicker() {
   picker.replaceChildren(new Option('식물 선택', ''), new Option('직접 입력', 'manual'))
   const groups = [
     ['엑셀에서 가져온 식물', 'upload', uploaded],
-    ['초기 도감', 'catalog', plants],
+    ['기본 도감', 'catalog', corePlants],
+    ['추가 국내 식물 100종', 'extended', extraPlants],
     ['첨부 관리표', 'original', originals]
   ]
   for (const [label, key, entries] of groups) {
@@ -758,7 +841,7 @@ function openEditor(plant = {}, edit = false, showPlans = false) {
   carePlans(plant).forEach((plan) => appendPlanField(plan))
   $('#editor-title').textContent = edit ? '식물 수정' : '식물 추가'
   populatePicker()
-  const groups = [['upload', uploaded], ['catalog', plants], ['original', originals]]
+  const groups = [['upload', uploaded], ['catalog', corePlants], ['extended', extraPlants], ['original', originals]]
   const group = groups.find(([, entries]) => entries.includes(plant))
   const uploadedMatch = plant.name && uploaded.find((entry) => searchable(entry.name) === searchable(plant.name)
     && (!entry.scientific || !plant.scientific || searchable(entry.scientific) === searchable(plant.scientific)))
@@ -800,7 +883,7 @@ $('#add-custom-care').addEventListener('click', () => {
 
 picker.addEventListener('change', () => {
   const [group, index] = picker.value.split(':')
-  const entries = { upload: uploaded, catalog: plants, original: originals }
+  const entries = { upload: uploaded, catalog: corePlants, extended: extraPlants, original: originals }
   setPlantDefaults(entries[group]?.[index] ?? {})
   $('#manual-name').hidden = group !== 'manual'
   if (group === 'manual') form.elements.namedItem('name').focus()

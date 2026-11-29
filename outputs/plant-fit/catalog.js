@@ -1,3 +1,5 @@
+import { extraPlants, climateFor } from './plant-climate.js'
+
 const sources = {
   guide: ['농촌진흥청 반려식물 재배 안내', 'https://www.rda.go.kr/middlePopOpenPopNongsaroDBView.do?no=1620'],
   indoor: ['농사로 실내정원 장식 사례', 'https://www.nongsaro.go.kr/portal/ps/psz/psza/contentMain.ps?menuId=PS03161'],
@@ -5,7 +7,7 @@ const sources = {
   survey: ['N-Survey 봄철 재배 희망 식물 조사', 'https://www.n-survey.co.kr/library/QS-newplantinspring/']
 }
 
-const plants = [
+const corePlants = [
   ['monstera', '몬스테라', 'Monstera deliciosa', '덩굴·잎', '델리시오사', 'survey'],
   ['pothos', '스킨답서스', 'Epipremnum aureum', '덩굴·잎', '포토스', 'guide'],
   ['snake', '산세베리아', 'Dracaena trifasciata', '다육·직립', '산세비에리아 · Sansevieria trifasciata', 'guide'],
@@ -29,10 +31,12 @@ const plants = [
 ].map(([id, name, scientific, group, aliases, source, note]) =>
   ({ id, name, scientific, group, aliases, source: sources[source], note }))
 
-const types = ['관엽', '덩굴', '고무나무', '야자', '다육·선인장', '고사리', '꽃식물', '기타']
+const plants = [...corePlants, ...extraPlants]
+
+const types = ['관엽', '덩굴', '고무나무', '야자', '다육·선인장', '고사리', '꽃식물', '기타', '나무·야자']
 const catalogTypes = [1,1,4,4,2,6,3,0,4,0,3,5,0,0,1,1,1,0,2,6]
 const originalTypes = [4,6,2,4,4,2,5,0,6,1,4,6,7,0,4,4,1,4,1,6,7,0,0,4,4,5,7,0,2,0,0,4,4,0,0,0,0,0,4,4,1,0,5]
-plants.forEach((plant, index) => { plant.group = types[catalogTypes[index]] })
+corePlants.forEach((plant, index) => { plant.group = types[catalogTypes[index]] })
 const originalGroup = (id) => types[originalTypes[id - 1]] ?? types.at(-1)
 
 const seasonalCare = {
@@ -117,24 +121,43 @@ const groupCare = {
 
 function careFor(plant) {
   const specific = plantCare.find(([match]) => match.test(plant.scientific?.trim()))
-  if (specific) return { title: specific[1], source: specific[2], items: specific[3] }
+  const climate = climateFor(plant)
+  const seasonalItems = Object.fromEntries(Object.entries({ 봄: 'spring', 여름: 'summer', 가을: 'autumn', 겨울: 'winter' })
+    .map(([label, key]) => [`${label} 관리`, climate.seasons[key]]))
+  const environmentItems = {
+    '냉해 기준(보수적 참고)': `${climate.minTemp}°C 아래면 보호 장소로 이동 권장 · ${climate.cold}`,
+    '흙 건조 민감도': climate.soilDry,
+    '건조한 공기 민감도': `${climate.airDry} · 권장 습도 참고 ${climate.humidityMin}% 이상`,
+    '이동 권장': climate.place
+  }
+  if (specific) return { title: specific[1], source: specific[2], items: { ...specific[3], ...environmentItems, ...seasonalItems } }
   const [source, tip] = groupCare[plant.group] ?? [
     'RHS 실내식물 관리 안내',
     '화분의 흙이 젖어 있는지, 배수구가 막히지 않았는지 확인하세요. 빛과 온도에 따라 흙이 마르는 속도가 달라집니다.'
   ]
-  return { title: '종별 관리 자료 확인 중', source, items: { '실내 관리 참고': tip } }
+  return { title: '계절·환경 기본 관리 기준', source: `${source} · 농사로 식물 유형별 기본값`, items: {
+    '실내 관리 참고': tip,
+    '냉해 기준(보수적 참고)': `${climate.minTemp}°C 아래면 보호 장소로 이동 권장 · ${climate.cold}`,
+    '흙 건조 민감도': climate.soilDry,
+    '건조한 공기 민감도': `${climate.airDry} · 권장 습도 참고 ${climate.humidityMin}% 이상`,
+    '물주기 기본값': climate.watering,
+    '이동 권장': climate.place,
+    ...seasonalItems
+  } }
 }
 
 function recommendationFor(plant) {
   const specific = plantCare.find(([match]) => match.test(plant.scientific?.trim()))
-  if (!specific) return null
-  const [, , source, items] = specific
+  const climate = climateFor(plant)
+  const source = specific?.[2] ?? '농촌진흥청 농사로 · 식물 유형별 계절 관리 기본값'
+  const items = specific?.[3] ?? {}
   return {
     source,
-    wateringRule: items['물주기'] ?? '',
-    seasonalRule: items['계절 관리'] ?? '',
-    recommendedPlace: items['온도·배치'] ?? items['빛'] ?? ''
+    wateringRule: items['물주기'] ?? climate.watering,
+    seasonalRule: items['계절 관리'] ?? `봄: ${climate.seasons.spring} 여름: ${climate.seasons.summer} 가을: ${climate.seasons.autumn} 겨울: ${climate.seasons.winter}`,
+    recommendedPlace: items['온도·배치'] ?? items['빛'] ?? `${climate.minTemp}°C 아래 또는 서리 예보 시 보호 장소로 이동하세요. ${climate.place}`,
+    climate
   }
 }
 
-export { plants, types, originalGroup, seasonalCare, careFor, recommendationFor }
+export { corePlants, plants, types, originalGroup, seasonalCare, careFor, recommendationFor }
