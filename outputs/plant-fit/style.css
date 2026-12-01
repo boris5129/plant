@@ -223,6 +223,7 @@ summary { cursor: pointer; color: var(--green); font-weight: 700; }
 .reasons { margin: 0; padding-left: 18px; color: var(--muted); font-size: .9rem; }
 .recommend-item .section-heading { margin: 4px 0 0; }
 #recommend-source { margin-top: 14px; }
+#recommend-more { margin-top: 14px; }
 #recommend-source a, #care-source a { color: var(--green); }
 #diagnose-plant { max-width: 420px; }
 .symptom-picker { margin: 16px 0; }

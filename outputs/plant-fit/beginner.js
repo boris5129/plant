@@ -305,25 +305,29 @@ export function diagnose(symptomId, plant, { profile, today } = {}) {
 export const recommendQuestions = {
   light: [['bright', '밝은 창가 (햇빛이 몇 시간 들어요)', '높은 광도'], ['medium', '커튼 너머 밝은 곳', '중간 광도'], ['low', '창에서 멀거나 북향 (어두운 편)', '낮은 광도']],
   care: [['often', '자주 들여다볼 수 있어요'], ['weekly', '일주일에 한 번 정도'], ['forget', '자주 잊어버려요']],
-  pets: [['none', '없어요'], ['yes', '고양이나 강아지가 있어요']]
+  pets: [['none', '없어요'], ['yes', '고양이나 강아지가 있어요']],
+  kind: [['any', '상관없어요'], ['leaf', '잎을 보는 식물'], ['flower', '꽃이 피는 식물'], ['succulent', '다육·선인장']]
 }
 
-export function recommendPlants(entries, { light = 'medium', care = 'weekly', pets = 'none', easyOnly = true } = {}, profileFor = (plant) => plant, today) {
+const kindGroups = { leaf: ['관엽', '덩굴', '야자', '고사리', '기타'], flower: ['꽃식물'], succulent: ['다육·선인장'] }
+
+export function recommendPlants(entries, { light = 'medium', care = 'weekly', pets = 'none', kind = 'any', easyOnly = true } = {}, profileFor = (plant) => plant, today) {
   const lightLevel = recommendQuestions.light.find(([id]) => id === light)?.[2]
   const results = []
-  const seen = new Set()
+  const perKey = new Map()
   for (const plant of entries) {
-    const match = curatedFor(plant)
-    if (!match) continue
+    if (kind !== 'any' && !kindGroups[kind]?.includes(plant.group)) continue
     const profile = profileFor(plant)
     if (!profile?.light?.includes(lightLevel)) continue
+    const match = curatedFor(plant)
     const info = beginnerInfo(plant, profile, today)
     if (pets === 'yes' && info.toxic !== false) continue
     if (easyOnly && info.difficulty === 3) continue
-    const need = match[3]
+    const need = match?.[3] ?? info.water
+    if (care === 'forget' && need === 'high') continue
     const reasons = []
-    let score = { 1: 4, 2: 1, 3: -2 }[info.difficulty]
-    if (info.difficulty === 1) reasons.push('초보자도 키우기 쉬워요')
+    let score = { 1: 4, 2: 1, 3: -2 }[info.difficulty] - (match ? 0 : 1.5)
+    if (info.difficulty === 1) reasons.push(match ? '초보자도 키우기 쉬워요' : '자료로 보면 키우기 쉬운 편이에요')
     if (care === 'forget') score += { low: 4, mid: 0, high: -4 }[need]
     if (care === 'weekly') score += { low: 2, mid: 2, high: -1 }[need]
     if (care === 'often') score += { low: 0, mid: 1, high: 2 }[need]
@@ -332,15 +336,12 @@ export function recommendPlants(entries, { light = 'medium', care = 'weekly', pe
     if (care === 'weekly' && need !== 'high') reasons.push('일주일에 한 번 확인으로 충분해요')
     reasons.push({ bright: '밝은 창가에 맞아요', medium: '커튼 너머 밝은 빛에 맞아요', low: '빛이 적은 곳도 견뎌요' }[light])
     if (pets === 'yes') reasons.push('반려동물에게 독성이 없어요')
-    if (care === 'forget' && need === 'high') continue
-    const key = match[1].source
-    if (seen.has(key) && results.length) {
-      const prior = results.find((entry) => entry.key === key)
-      if (prior && prior.score >= score) continue
-      results.splice(results.indexOf(prior), 1)
-    }
-    seen.add(key)
-    results.push({ plant, info, score, reasons, key })
+    // 같은 종류(예: 드라세나 여러 품종)는 두 개까지만 보여 줍니다.
+    const key = match ? match[1].source : plant.name
+    const count = perKey.get(key) ?? 0
+    if (count >= 2) continue
+    perKey.set(key, count + 1)
+    results.push({ plant, info, score: score - count * 0.5, reasons, verified: Boolean(match) })
   }
-  return results.sort((first, second) => second.score - first.score).slice(0, 8)
+  return results.sort((first, second) => second.score - first.score)
 }

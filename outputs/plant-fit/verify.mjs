@@ -54,6 +54,8 @@ assert.equal(JSON.parse(backupRaw.slice(1).map(([value]) => value).join('')).pla
   assert(petSafe.length >= 3 && petSafe.every(({ info }) => info.toxic === false && info.difficulty < 3))
   assert(!petSafe.some(({ plant }) => /몬스테라|스킨답서스|산세베리아/.test(plant.name)))
   assert(recommendPlants(indoorPlants, { light: 'low', care: 'weekly' }, (plant) => plant, '2026-12-01').length > 0)
+  assert(recommendPlants(indoorPlants, { light: 'medium', care: 'weekly' }, (plant) => plant, '2026-12-01').length > 30)
+  assert(recommendPlants(indoorPlants, { light: 'medium', care: 'weekly', kind: 'flower' }, (plant) => plant, '2026-12-01').every(({ plant }) => plant.group === '꽃식물'))
   const soaked = { name: '산세베리아', scientific: 'Dracaena trifasciata', registeredDate: '2026-01-01', soilChecks: { '2026-12-01': 'wet' } }
   assert.equal(diagnose('yellow', soaked, { today: '2026-12-01' }).causes[0].id, 'overwater')
   const thirsty = { name: '보스턴고사리', scientific: 'Nephrolepis exaltata', registeredDate: '2026-01-01', lastWateredDate: '2026-11-01' }

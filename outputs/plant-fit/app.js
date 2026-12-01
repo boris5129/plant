@@ -754,7 +754,9 @@ function renderDiagnosis() {
 }
 $('#diagnose-plant').addEventListener('change', renderDiagnosis)
 
-const recommendChoices = { light: 'medium', care: 'weekly', pets: 'none' }
+const recommendChoices = { light: 'medium', care: 'weekly', pets: 'none', kind: 'any' }
+const recommendStep = 12
+let recommendShown = recommendStep
 function renderRecommend() {
   for (const [key, options] of Object.entries(recommendQuestions)) {
     const group = $(`#recommend-${key}`)
@@ -767,6 +769,7 @@ function renderRecommend() {
       input.checked = recommendChoices[key] === value
       input.addEventListener('change', () => {
         recommendChoices[key] = value
+        recommendShown = recommendStep
         showRecommendations()
       })
       wrapper.append(input, label)
@@ -778,8 +781,12 @@ function renderRecommend() {
 
 function showRecommendations() {
   const results = recommendPlants(indoorPlants, { ...recommendChoices, easyOnly: $('#recommend-easy').checked }, (plant) => plant, today)
-  $('#recommend-count').textContent = results.length ? `추천 식물 ${results.length}개` : '조건에 맞는 식물이 없어요. 빛이나 돌봄 조건을 바꿔 보세요.'
-  $('#recommend-list').replaceChildren(...results.map(({ plant, info, reasons }) => {
+  const shown = results.slice(0, recommendShown)
+  $('#recommend-count').textContent = results.length ? `조건에 맞는 식물 ${results.length}개 · 잘 맞는 순서로 ${shown.length}개 표시` : '조건에 맞는 식물이 없어요. 빛이나 돌봄 조건을 바꿔 보세요.'
+  const more = $('#recommend-more')
+  more.hidden = shown.length >= results.length
+  more.textContent = `더 보기 (${results.length - shown.length}개 남음)`
+  $('#recommend-list').replaceChildren(...shown.map(({ plant, info, reasons }) => {
     const item = element('li', null, 'recommend-item')
     const title = button(plant.name, () => openDetail(plant), '')
     title.className = 'plant-link recommend-name'
@@ -796,7 +803,16 @@ function showRecommendations() {
   $('#recommend-source').replaceChildren(document.createTextNode('빛 조건 · 농사로 실내정원용 식물 자료 · 독성 · '), externalLink(...toxicitySource),
     document.createTextNode(' · 독성 자료가 확인되지 않은 식물은 반려동물이 있을 때 추천에서 뺍니다.'))
 }
-$('#recommend-easy').addEventListener('change', showRecommendations)
+$('#recommend-easy').addEventListener('change', () => {
+  recommendShown = recommendStep
+  showRecommendations()
+})
+$('#recommend-more').addEventListener('click', () => {
+  const first = recommendShown
+  recommendShown += recommendStep
+  showRecommendations()
+  $('#recommend-list').children[first]?.querySelector('button')?.focus()
+})
 
 function openOwnedDetail(plant) {
   const dialog = $('#owned-detail')
