@@ -53,7 +53,7 @@ button:disabled { opacity: .5; cursor: default; }
 .plant-link:hover { text-decoration: underline; }
 #season-note { background: #eef5ee; padding: 12px; border-radius: 8px; }
 #care-guide dt { font-weight: 700; margin-top: 12px; }
-#care-guide dd { margin: 3px 0 0; }
+#care-guide dd { margin: 3px 0 0; white-space: pre-line; }
 #care-source { margin: 14px 0; }
 .section-heading { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .care-calendar { max-width: 600px; margin-bottom: 22px; }
@@ -107,7 +107,7 @@ textarea { font: inherit; color: inherit; background: white; border: 1px solid #
 #plant-snapshot .metric:nth-child(2) { border-top-color: #e1a51c; }
 #plant-snapshot .metric:nth-child(3) { border-top-color: var(--chart-height); }
 #plant-snapshot .metric:nth-child(4) { border-top-color: var(--chart-fruit); }
-#plant-snapshot .metric:nth-child(5) { grid-column: 1 / -1; background: var(--accent-soft); border-top: 1px solid #c0e5ce; }
+#plant-snapshot .metric:nth-child(n+5) { grid-column: span 2; background: var(--accent-soft); border-top: 1px solid #c0e5ce; }
 #plant-snapshot .metric strong { font-size: 1.08rem; line-height: 1.4; }
 .dashboard-columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: 14px; margin-top: 14px; }
 .dashboard-primary, .dashboard-side { display: grid; align-content: start; gap: 14px; min-width: 0; }
@@ -164,3 +164,14 @@ summary { cursor: pointer; color: var(--green); font-weight: 700; }
   #plant-snapshot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-columns { grid-template-columns: minmax(0, 1fr); }
 }
+.actual-location-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 8px; }
+.registration-placement { padding: 7px 10px; background: var(--accent-soft); border-radius: 8px; font-size: .85rem; overflow-wrap: anywhere; }
+.registration-placement p { color: var(--muted); }
+.account-panel { max-width: 460px; }
+.account-toolbar { display: flex; justify-content: flex-end; margin: 0 0 10px; }
+.account-toolbar a { display: inline-flex; align-items: center; min-height: 36px; padding: 5px 11px; color: var(--green); background: white; border: 1px solid var(--border); border-radius: 8px; font-size: .875rem; font-weight: 700; text-decoration: none; }
+.account-toolbar a:hover, .account-toolbar a[aria-current] { background: var(--accent-soft); border-color: var(--green); }
+.account-next { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--border); padding-top: 12px; font-size: .875rem; }
+.account-fields { display: grid; gap: 12px; }
+.account-fields input:disabled { background: #f5f7f8; }
+@media (max-width: 430px) { .actual-location-row { grid-template-columns: 1fr; } }
