@@ -1,9 +1,12 @@
 import data from './original-data.js'
-import { plants, types, originalGroup, seasonalCare, careFor, recommendationFor } from './catalog.js'
+import { corePlants, plants, indoorPlants, types, originalGroup, seasonalCare, seasons, careFor, recommendationFor, seasonalPlacementFor, lightExamples } from './catalog.js'
+import { extraPlants, climateFor, climateSource } from './plant-climate.js'
 import { readPlantWorkbook } from './workbook.js'
+import { buildBackupWorkbook } from './backup.js'
 import { readPhoto, savePhoto, deletePhoto } from './photos.js'
 import { growthPhotoId, metric, showDashboardTrend, showGrowth } from './growth.js'
 import { basicCare, carePlans, datesFor as routineDates, nextCareDate, setCompletion } from './care.js'
+import { beginnerInfo, toxicitySource, waterNeed, soilMethod, soilStates, wateringBasics, firstMonthSteps, plantDay, symptoms, diagnose, recommendQuestions, recommendPlants } from './beginner.js'
 
 const $ = (selector) => document.querySelector(selector)
 const key = 'plant-fit.plants.v1'
@@ -15,6 +18,7 @@ const dashboard = $('#owned-detail')
 $('main').insertBefore(dashboard, $('#message'))
 const careFields = ['wateringRule', 'seasonalRule', 'recommendedPlace']
 let editingId = null
+let actualLocationChosen = false
 let returnToCare = false
 let customDraft = []
 let archivedDraft = []
@@ -46,6 +50,7 @@ const originals = data.plants.map(([id, name, scientific, ...conditions]) => ({
   id, name, scientific, conditions, group: originalGroup(id)
 }))
 const category = $('#category')
+$('#source option[value=indoor]').textContent = `실내 반려식물 · ${indoorPlants.length}개`
 category.add(new Option('모든 종류', ''))
 for (const type of types) category.add(new Option(type, type))
 const headings = data.headers.slice(3)
@@ -69,6 +74,39 @@ const places = new Map(data.places.map(([code, name]) => [code, name]))
 const locationInput = $('#actual-place')
 locationInput.add(new Option('미지정', ''))
 for (const [code, name] of places) locationInput.add(new Option(name, code))
+const extraLocations = ['실내 밝은 창가', '커튼으로 햇빛을 거른 창가', '실내 간접광 선반',
+  '실내 식물등 아래', '통풍되는 베란다', '냉기가 닿지 않는 실내']
+
+function labelForPlace(value) {
+  return places.get(value) ?? (value?.startsWith('place:') ? value.slice('place:'.length) : value)
+}
+
+function locationOption(name) {
+  return [...places].find(([, label]) => label === name)?.[0] ?? `place:${name}`
+}
+
+function ensureLocationOption(value) {
+  if (value && ![...locationInput.options].some((option) => option.value === value)) {
+    locationInput.add(new Option(labelForPlace(value), value))
+  }
+}
+
+function seasonForDate(date) {
+  const month = Number(date?.slice(5, 7))
+  return month >= 1 && month <= 12 ? seasons[(Math.floor((month % 12) / 3) + 3) % 4] : null
+}
+
+function updateRegistrationPlacement() {
+  const season = seasonForDate(form.elements.namedItem('registeredDate').value)
+  const recommendation = season ? form.elements.namedItem(`placement-${season}`).value.trim() : ''
+  $('#registration-placement-title').textContent = season ? `${season} 추천 장소` : '등록일 기준 추천 장소'
+  $('#registration-placement').textContent = recommendation || '이 계절의 추천 장소가 없습니다.'
+  if (editingId || actualLocationChosen) return
+  const place = recommendation.replace(/ · (?:한낮 과열 확인|야간 냉기 피하기).*$/, '')
+  const value = place ? locationOption(place) : ''
+  ensureLocationOption(value)
+  locationInput.value = value
+}
 
 function row(title, info, actionText, action) {
   const item = document.createElement('li')
@@ -120,8 +158,13 @@ function openDetail(plant) {
   $('#detail-title').textContent = plant.name
   $('#detail-meta').textContent = plant.group ?? ''
   $('#care-heading').textContent = guide.title
+  renderBeginnerCard($('#detail-beginner'), plant, findRecommendation(plant)?.profile)
   const items = { ...guide.items }
   const season = $('#season').value
+  const placements = seasonalPlacementFor(findRecommendation(plant)?.profile)
+  for (const name of season ? [season] : seasons) {
+    if (placements[name]) items[`${name} 추천 재배 위치`] = placements[name]
+  }
   if (season) items[`${season} 실내 관리 참고`] = seasonalCare[season]
   $('#care-guide').replaceChildren(...Object.entries(items).flatMap(([label, value]) => {
     const term = document.createElement('dt')
@@ -130,7 +173,17 @@ function openDetail(plant) {
     description.textContent = value
     return [term, description]
   }))
-  $('#care-source').textContent = `자료 · ${guide.source}${season ? ' · RHS 실내식물 계절 관리' : ''}`
+  const sourceLinks = climateSource().map(([label, url]) => {
+    const link = document.createElement('a')
+    link.href = url
+    link.target = '_blank'
+    link.rel = 'noreferrer'
+    link.textContent = label
+    return link
+  })
+  sourceLinks.push(externalLink(...toxicitySource))
+  $('#care-source').replaceChildren(document.createTextNode(`참고 자료 · ${guide.source}${season ? ' · 계절별 공통 기준' : ''} · `),
+    ...sourceLinks.flatMap((link, index) => index ? [document.createTextNode(' · '), link] : [link]))
   const detail = $('#plant-detail')
   $('#add-detail').onclick = () => {
     detail.close()
@@ -141,7 +194,7 @@ function openDetail(plant) {
 
 function renderCatalog() {
   const search = searchable($('#search').value)
-  const entries = $('#source').value === 'catalog' ? plants : originals
+  const entries = { indoor: indoorPlants, catalog: corePlants, extended: extraPlants, original: originals }[$('#source').value] ?? indoorPlants
   const matches = entries.filter((plant) => (!category.value || plant.group === category.value) &&
     [plant.name, plant.scientific, plant.aliases].some((value) => searchable(value).includes(search)))
   const season = $('#season').value
@@ -154,7 +207,8 @@ function renderCatalog() {
     $('#count').scrollIntoView({ block: 'nearest' })
   })
   $('#catalog-list').replaceChildren(...view.map((plant) => {
-    const info = plant.group ?? ''
+    const level = beginnerInfo(plant, findRecommendation(plant)?.profile, today)
+    const info = [plant.group, `난이도 ${level.difficultyLabel}`, level.toxic === true ? '반려동물 주의' : ''].filter(Boolean).join(' · ')
     const { item, text } = row(plant.name, info, '관리 방법', () => openDetail(plant))
     const title = button(plant.name, () => openDetail(plant), '')
     title.className = 'plant-link'
@@ -188,7 +242,7 @@ function selectTab(tab, focus = false) {
 tabs.forEach((tab, index) => {
   tab.addEventListener('click', () => selectTab(tab.dataset.tab))
   tab.addEventListener('keydown', (event) => {
-    const target = { ArrowLeft: (index + 3) % 4, ArrowRight: (index + 1) % 4, Home: 0, End: 3 }[event.key]
+    const target = { ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key]
     if (target === undefined) return
     event.preventDefault()
     selectTab(tabs[target].dataset.tab, true)
@@ -196,9 +250,10 @@ tabs.forEach((tab, index) => {
 })
 
 function findRecommendation(plant) {
+  if (plant.guideId) return recommendationFor(plant)
   if (plant.scientific?.trim()) return recommendationFor(plant)
   const name = searchable(plant.name)
-  const match = [...plants, ...originals].find((entry) => searchable(entry.name) === name)
+  const match = [...plants, ...originals, ...indoorPlants].find((entry) => searchable(entry.name) === name)
   return match ? recommendationFor(match) : null
 }
 
@@ -445,23 +500,355 @@ function renderDashboard(plant, entries) {
   showDashboardTrend(entries, today.slice(0, 7))
 }
 
+function renderClimatePanel(plant) {
+  const climate = climateFor(plant)
+  const values = {
+    '식물 유형': climate.label,
+    '냉해 참고 기준': `${climate.minTemp}°C · ${climate.cold}`,
+    '흙 건조 민감도': climate.soilDry,
+    '건조한 공기 민감도': `${climate.airDry} · 습도 ${climate.humidityMin}% 미만이면 점검`,
+    '추천 보호 장소': climate.place
+  }
+  $('#climate-overview').replaceChildren(...Object.entries(values).flatMap(([label, value]) => {
+    const term = document.createElement('dt')
+    const detail = document.createElement('dd')
+    term.textContent = label
+    detail.textContent = value
+    return [term, detail]
+  }))
+  const seasonInput = $('#climate-season')
+  const showSeason = () => { $('#climate-season-note').textContent = climate.seasons[seasonInput.value] }
+  seasonInput.onchange = showSeason
+  seasonInput.value = seasonInput.value || 'spring'
+  showSeason()
+  const check = plant.environmentCheck ?? {}
+  $('#environment-temperature').value = check.temperature ?? ''
+  $('#environment-humidity').value = check.humidity ?? ''
+  $('#environment-soil').value = check.soil ?? 'unknown'
+  const results = $('#environment-result')
+  results.replaceChildren()
+  $('#evaluate-environment').onclick = () => {
+    const temperature = $('#environment-temperature').value === '' ? null : Number($('#environment-temperature').value)
+    const humidity = $('#environment-humidity').value === '' ? null : Number($('#environment-humidity').value)
+    const soil = $('#environment-soil').value
+    const advice = []
+    if (temperature !== null && temperature < climate.minTemp) {
+      advice.push(`저온 주의: 입력한 ${temperature}°C가 기본 기준 ${climate.minTemp}°C보다 낮습니다. ${climate.place}`)
+    } else if (temperature !== null) {
+      advice.push(`온도: 입력한 ${temperature}°C는 기본 저온 기준(${climate.minTemp}°C) 이상입니다. 서리와 찬바람도 확인하세요.`)
+    }
+    if (humidity !== null && humidity < climate.humidityMin) {
+      advice.push(`공기 건조 주의: 습도 ${humidity}%입니다. 민감도는 ${climate.airDry}입니다. 주변 습도를 높이거나 습도 조절이 되는 공간을 검토하세요. 온실도 실제 습도를 확인하세요.`)
+    } else if (humidity !== null) {
+      advice.push(`공기 습도: 입력한 ${humidity}%는 참고 기준 ${climate.humidityMin}% 이상입니다.`)
+    }
+    if (soil === 'dry') advice.push(climate.soilDry.includes('약함')
+      ? `흙이 말랐고 건조 민감도는 ${climate.soilDry}입니다. 흙과 배수 상태를 확인해 물을 주세요. 흙 건조만으로 온실 이동을 권하지는 않습니다.`
+      : `흙이 말랐습니다. 토양 건조 민감도는 ${climate.soilDry}입니다. 뿌리 상태와 생장기를 확인하고 필요할 때 관수하세요.`)
+    if (soil === 'wet') advice.push('흙이 젖어 있습니다. 추가 관수는 미루고 배수구와 받침의 고인 물을 확인하세요.')
+    if (!advice.length) advice.push('온도·습도·흙 상태를 입력하면 현재 조건에 맞는 기본 권장을 보여줍니다.')
+    try {
+      updateOwnedDetail({ ...plant, environmentCheck: { temperature: $('#environment-temperature').value, humidity: $('#environment-humidity').value, soil } }, '환경 점검 결과를 저장했습니다.')
+      selectTab('climate')
+      results.replaceChildren(...advice.map((message) => {
+        const item = document.createElement('li')
+        item.className = 'routine-entry'
+        item.textContent = message
+        return item
+      }))
+    } catch {
+      $('#watering-status').textContent = '환경 점검 결과를 저장하지 못했습니다.'
+    }
+  }
+  const links = climateSource().map(([label, url]) => {
+    const link = document.createElement('a')
+    link.href = url
+    link.target = '_blank'
+    link.rel = 'noreferrer'
+    link.textContent = label
+    return link
+  })
+  $('#climate-sources').replaceChildren(...links.flatMap((link, index) => index ? [document.createTextNode(' · '), link] : [link]))
+}
+
+function externalLink(label, url) {
+  const link = document.createElement('a')
+  link.href = url
+  link.target = '_blank'
+  link.rel = 'noreferrer'
+  link.textContent = label
+  return link
+}
+
+function element(tag, text, className) {
+  const node = document.createElement(tag)
+  if (text != null) node.textContent = text
+  if (className) node.className = className
+  return node
+}
+
+function beginnerBadges(info) {
+  const badges = element('p', null, 'badges')
+  badges.append(element('span', `난이도 ${info.difficultyLabel}`, `badge level-${info.difficulty}`),
+    element('span', info.toxicLabel, `badge ${info.toxic === true ? 'warn' : info.toxic === false ? 'safe' : ''}`))
+  return badges
+}
+
+function renderBeginnerCard(container, plant, profile) {
+  const info = beginnerInfo(plant, profile, today)
+  const tip = element('p', null, 'key-tip')
+  tip.append(element('strong', '핵심 한 줄 팁 '), info.tip)
+  container.replaceChildren(beginnerBadges(info), tip, element('p', info.toxicNote, 'meta'),
+    ...(info.estimated ? [element('p', '난이도는 빛·습도·식물 유형 자료로 추정한 값이에요.', 'meta')] : []))
+  return info
+}
+
+function renderFirstMonth(plant) {
+  const card = $('#first-month-card')
+  const day = plantDay(plant.registeredDate, today)
+  card.hidden = day === null || day < 0 || day > 30
+  if (card.hidden) return
+  const done = plant.firstMonth ?? {}
+  $('#first-month-day').textContent = `${day + 1}일째`
+  const count = firstMonthSteps.filter(({ id }) => done[id]).length
+  $('#first-month-progress').textContent = `새 환경에 적응하는 첫 한 달 동안 할 일이에요. 완료 ${count}/${firstMonthSteps.length}`
+  $('#first-month-steps').replaceChildren(...firstMonthSteps.map((step) => {
+    const item = element('li', null, `first-month-step${day >= step.from && day <= step.to ? ' now' : ''}${done[step.id] ? ' done' : ''}`)
+    const label = element('label', null, 'care-checkbox')
+    const input = document.createElement('input')
+    input.type = 'checkbox'
+    input.id = `first-${step.id}`
+    input.checked = Boolean(done[step.id])
+    input.addEventListener('change', () => {
+      const next = { ...done }
+      if (input.checked) next[step.id] = today
+      else delete next[step.id]
+      try {
+        updateOwnedDetail({ ...plant, firstMonth: next }, input.checked ? `‘${step.title}’을 완료했습니다.` : `‘${step.title}’ 완료를 취소했습니다.`)
+        document.getElementById(input.id)?.focus()
+      } catch {
+        input.checked = !input.checked
+      }
+    })
+    label.append(input, step.title)
+    const when = day >= step.from && day <= step.to ? '지금 할 일' : day > step.to ? '지난 단계' : `${step.from + 1}일째부터`
+    item.append(label, element('span', `${step.from + 1}~${step.to + 1}일째 · ${when}`, 'meta'), element('p', step.text))
+    return item
+  }))
+}
+
+function renderWateringCheck(plant, profile) {
+  const method = soilMethod(waterNeed(plant, profile, today))
+  $('#watering-method-title').textContent = method.title
+  $('#watering-method').textContent = method.how
+  const state = plant.soilChecks?.[today]
+  const waterPlan = carePlans(plant)[0]
+  const due = waterPlan.enabled && nextCareDate(plant, waterPlan) && nextCareDate(plant, waterPlan) <= today
+  $('#soil-buttons').replaceChildren(...soilStates.map(([id, label]) => {
+    const choice = button(label, () => {
+      const checks = Object.fromEntries(Object.entries(plant.soilChecks ?? {}).filter(([date]) => date >= addDays(today, -60)))
+      checks[today] = id
+      try {
+        updateOwnedDetail({ ...plant, soilChecks: checks }, '오늘 흙 상태를 기록했습니다.')
+        $(`#soil-${id}`)?.focus()
+      } catch {
+        $('#watering-status').textContent = '흙 상태를 저장할 수 없습니다.'
+      }
+    }, '흙 상태')
+    choice.id = `soil-${id}`
+    choice.setAttribute('aria-pressed', String(state === id))
+    choice.setAttribute('aria-label', `흙이 ${label}`)
+    return choice
+  }))
+  const watered = routineDates(plant, 'water').includes(today)
+  let result = state ? method[state] : '흙을 확인한 뒤 상태를 골라 주세요.'
+  if (state === 'wet' && due) result += ' 오늘 물주기 예정이지만 미루는 것이 좋아요.'
+  if (state === 'dry' && watered) result = '오늘 물주기를 이미 기록했어요.'
+  $('#soil-result').textContent = result
+  $('#soil-result').className = `soil-result ${state ?? ''}`
+  const water = $('#soil-water')
+  water.hidden = state !== 'dry' || watered || !waterPlan.enabled
+  water.onclick = async () => {
+    if (!await confirmWatering(plant)) return
+    try {
+      updateOwnedDetail(setCompletion(plant, 'water', today, true), '물주기 완료를 기록했습니다.')
+      $('#soil-result').focus?.()
+    } catch {
+      $('#watering-status').textContent = '완료 기록을 저장할 수 없습니다.'
+    }
+  }
+  $('#watering-basics').replaceChildren(...wateringBasics.map((text) => element('li', text)))
+}
+
+function addDays(date, days) {
+  const value = new Date(`${date}T00:00:00Z`)
+  value.setUTCDate(value.getUTCDate() + days)
+  return value.toISOString().slice(0, 10)
+}
+
+let diagnosisSymptom = ''
+function renderDiagnosePlants() {
+  const select = $('#diagnose-plant')
+  const current = select.value
+  select.replaceChildren(new Option('선택 안 함', ''), ...saved.map((plant) => new Option(plant.nickname ? `${plant.nickname} · ${plant.name}` : plant.name, plant.id)))
+  select.value = saved.some(({ id }) => id === current) ? current : ''
+}
+
+function renderDiagnosis() {
+  $('#symptom-list').replaceChildren(...symptoms.map((symptom) => {
+    const choice = button(symptom.title, () => {
+      diagnosisSymptom = symptom.id
+      renderDiagnosis()
+      $(`#symptom-${symptom.id}`).focus()
+      $('#diagnose-result').scrollIntoView({ block: 'nearest' })
+    }, '증상')
+    choice.id = `symptom-${symptom.id}`
+    choice.setAttribute('aria-label', symptom.title)
+    choice.setAttribute('aria-pressed', String(diagnosisSymptom === symptom.id))
+    return choice
+  }))
+  const plant = saved.find(({ id }) => id === $('#diagnose-plant').value)
+  const result = diagnosisSymptom ? diagnose(diagnosisSymptom, plant, { profile: plant && findRecommendation(plant)?.profile, today }) : null
+  if (!result) {
+    $('#diagnose-result').replaceChildren(element('p', '증상을 하나 골라 주세요.', 'meta'))
+    return
+  }
+  const nodes = [element('h2', result.symptom.title)]
+  if (result.symptom.urgent) nodes.push(element('p', '빨리 조치할수록 살릴 가능성이 높아요. 다른 화분과 떨어뜨려 두세요.', 'due-text'))
+  if (plant && result.hints.length) {
+    const hints = element('ul', null, 'diagnose-hints')
+    hints.append(...result.hints.map((hint) => element('li', hint)))
+    nodes.push(element('h3', `‘${plant.nickname || plant.name}’ 기록으로 본 참고`), hints)
+  }
+  nodes.push(element('h3', '가능성이 높은 원인부터 확인하세요'))
+  const list = element('ol', null, 'diagnose-causes')
+  list.append(...result.causes.map((cause) => {
+    const item = element('li', null, 'routine-entry')
+    const check = element('p')
+    check.append(element('strong', '확인해 보세요 · '), cause.check)
+    const fix = element('p')
+    fix.append(element('strong', '이렇게 해 보세요 · '), cause.fix)
+    item.append(element('strong', cause.name, 'cause-name'), check, fix)
+    return item
+  }))
+  nodes.push(list)
+  if (plant) {
+    const actions = element('div', null, 'section-heading')
+    actions.append(button('오늘 상태 메모에 기록', () => {
+      const notes = { ...plant.conditionNotes }
+      const entry = `증상: ${result.symptom.title}`
+      notes[today] = notes[today]?.includes(entry) ? notes[today] : [notes[today], entry].filter(Boolean).join(' / ')
+      try {
+        persist(saved.map((item) => item.id === plant.id ? { ...item, conditionNotes: notes } : item), '상태 메모에 증상을 기록했습니다.')
+        $('#diagnose-status').textContent = '오늘 상태 메모에 기록했습니다.'
+      } catch {
+        $('#diagnose-status').textContent = '상태 메모를 저장할 수 없습니다.'
+      }
+    }, plant.nickname || plant.name), button('화분 상세로 이동', () => goToPlant(plant.id), plant.nickname || plant.name))
+    nodes.push(actions, element('p', '', 'meta'))
+    nodes.at(-1).id = 'diagnose-status'
+    nodes.at(-1).setAttribute('role', 'status')
+  }
+  nodes.push(element('p', '여러 원인이 겹칠 수 있어요. 한 번에 하나씩 바꾸고 1~2주 지켜보세요. 증상이 퍼지면 가까운 화원이나 농업기술센터에 사진을 보여 주세요.', 'meta'))
+  $('#diagnose-result').replaceChildren(...nodes)
+}
+$('#diagnose-plant').addEventListener('change', renderDiagnosis)
+
+const recommendChoices = { light: 'medium', care: 'weekly', pets: 'none', kind: 'any' }
+const recommendStep = 12
+let recommendShown = recommendStep
+function renderRecommend() {
+  for (const [key, options] of Object.entries(recommendQuestions)) {
+    const group = $(`#recommend-${key}`)
+    group.replaceChildren(...options.map(([value, label]) => {
+      const wrapper = element('label', null, 'choice')
+      const input = document.createElement('input')
+      input.type = 'radio'
+      input.name = `recommend-${key}`
+      input.value = value
+      input.checked = recommendChoices[key] === value
+      input.addEventListener('change', () => {
+        recommendChoices[key] = value
+        recommendShown = recommendStep
+        showRecommendations()
+      })
+      wrapper.append(input, label)
+      return wrapper
+    }))
+  }
+  showRecommendations()
+}
+
+function showRecommendations() {
+  const results = recommendPlants(indoorPlants, { ...recommendChoices, easyOnly: $('#recommend-easy').checked }, (plant) => plant, today)
+  const shown = results.slice(0, recommendShown)
+  $('#recommend-count').textContent = results.length ? `조건에 맞는 식물 ${results.length}개 · 잘 맞는 순서로 ${shown.length}개 표시` : '조건에 맞는 식물이 없어요. 빛이나 돌봄 조건을 바꿔 보세요.'
+  const more = $('#recommend-more')
+  more.hidden = shown.length >= results.length
+  more.textContent = `더 보기 (${results.length - shown.length}개 남음)`
+  $('#recommend-list').replaceChildren(...shown.map(({ plant, info, reasons }) => {
+    const item = element('li', null, 'recommend-item')
+    const title = button(plant.name, () => openDetail(plant), '')
+    title.className = 'plant-link recommend-name'
+    title.setAttribute('aria-label', `${plant.name} 관리 방법`)
+    const why = element('ul', null, 'reasons')
+    why.append(...reasons.map((reason) => element('li', reason)))
+    const tip = element('p', null, 'key-tip')
+    tip.append(element('strong', '핵심 팁 '), info.tip)
+    const actions = element('div', null, 'section-heading')
+    actions.append(button('내 식물에 추가', () => openEditor(plant), plant.name), button('관리 방법', () => openDetail(plant), plant.name))
+    item.append(title, beginnerBadges(info), why, tip, actions)
+    return item
+  }))
+  $('#recommend-source').replaceChildren(document.createTextNode('빛 조건 · 농사로 실내정원용 식물 자료 · 독성 · '), externalLink(...toxicitySource),
+    document.createTextNode(' · 독성 자료가 확인되지 않은 식물은 반려동물이 있을 때 추천에서 뺍니다.'))
+}
+$('#recommend-easy').addEventListener('change', () => {
+  recommendShown = recommendStep
+  showRecommendations()
+})
+$('#recommend-more').addEventListener('click', () => {
+  const first = recommendShown
+  recommendShown += recommendStep
+  showRecommendations()
+  $('#recommend-list').children[first]?.querySelector('button')?.focus()
+})
+
 function openOwnedDetail(plant) {
   const dialog = $('#owned-detail')
   const opening = !dialog.open
   detailPlantId = plant.id
   const recommend = findRecommendation(plant)
+  const placements = plant.seasonalLocations ?? seasonalPlacementFor(recommend?.profile)
+  const currentSeason = seasonForDate(today)
   const plans = carePlans(plant)
   $('#owned-detail-title').textContent = plant.nickname || plant.name
-  $('#owned-detail-meta').textContent = [plant.nickname && plant.name, places.get(plant.actualPlace)].filter(Boolean).join(' · ')
+  renderBeginnerCard($('#beginner-summary'), plant, recommend?.profile)
+  $('#open-diagnose').onclick = () => {
+    renderDiagnosePlants()
+    $('#diagnose-plant').value = plant.id
+    location.hash = '#diagnose'
+  }
+  renderFirstMonth(plant)
+  renderWateringCheck(plant, recommend?.profile)
+  $('#owned-detail-meta').textContent = [plant.nickname && plant.name, labelForPlace(plant.actualPlace)].filter(Boolean).join(' · ')
   const items = {
     '최근 물주기': wateringAge(plant.lastWateredDate),
     '식물 등록일': plant.registeredDate || '미입력',
     '사용 중인 관리 항목': plans.filter(({ enabled }) => enabled).map(({ title }) => title).join(' · ') || '없음',
-    '실제 재배 위치': places.get(plant.actualPlace) ?? '미지정',
+    '실제 재배 위치': labelForPlace(plant.actualPlace) || '미지정',
     '물주기 기준': (plant.wateringRule ?? recommend?.wateringRule) || '미입력',
     '계절별 관리': (plant.seasonalRule ?? recommend?.seasonalRule) || '미입력',
     '추천 장소': (plant.recommendedPlace ?? recommend?.recommendedPlace) || '미입력'
   }
+  if (recommend?.profile) {
+    items['참고 광량'] = recommend.profile.light || '자료 없음'
+    const examples = lightExamples(recommend.profile.light)
+    if (examples) items['밝기 쉽게 보기'] = examples
+    items['겨울 최저온도'] = recommend.profile.winter || '자료 없음'
+    items['공중 습도'] = recommend.profile.humidity || '자료 없음'
+  }
+  for (const season of seasons) items[`${season} 추천 재배 위치`] = placements[season] || '미설정'
   const entries = [...(plant.growthEntries ?? [])].sort((first, second) => first.date.localeCompare(second.date))
   const latestHeight = entries.findLast((entry) => entry.height != null)
   const latestFruit = entries.findLast((entry) => entry.fruit != null)
@@ -470,7 +857,8 @@ function openOwnedDetail(plant) {
     metric('다음 물주기', plans[0].enabled ? remaining(nextCareDate(plant, plans[0])) : '사용 안 함'),
     metric('최근 높이', latestHeight ? `${latestHeight.height}cm · ${latestHeight.date}` : '측정 없음'),
     metric('최근 열매 수', latestFruit ? `${latestFruit.fruit}개 · ${latestFruit.date}` : '기록 없음'),
-    metric('오늘 상태 메모', plant.conditionNotes?.[today] || '기록 없음')
+    metric('오늘 상태 메모', plant.conditionNotes?.[today] || '기록 없음'),
+    metric(`${currentSeason} 추천 재배 위치`, placements[currentSeason] || '미설정')
   )
   renderDashboard(plant, entries)
   conditionFields.forEach((field, index) => {
@@ -485,6 +873,7 @@ function openOwnedDetail(plant) {
     return [term, content]
   }))
   $('#owned-care-source').textContent = recommend ? `기본 추천 자료 · ${recommend.source}` : '확인된 종별 추천값이 없습니다. 관리 내용을 직접 입력할 수 있습니다.'
+  renderClimatePanel(plant)
   $('#watering-status').textContent = ''
   renderRoutines(plant, plans)
   $('#edit-care-plans').onclick = () => {
@@ -607,7 +996,7 @@ function renderSaved() {
   }
   $('#owned').replaceChildren(...view.map((plant) => {
     const title = plant.nickname || plant.name
-    const description = [plant.nickname && plant.name, places.get(plant.actualPlace)]
+    const description = [plant.nickname && plant.name, labelForPlace(plant.actualPlace)]
       .filter(Boolean).join(' · ')
     const { item, text, actions } = row(title, description, '수정', () => openEditor(plant, true))
     const titleButton = button(title, () => goToPlant(plant.id), '')
@@ -666,6 +1055,7 @@ function persist(next, message) {
   saved = next
   renderCalendar()
   renderSaved()
+  renderDiagnosePlants()
   $('#message').textContent = message
 }
 
@@ -677,7 +1067,9 @@ function populatePicker() {
   picker.replaceChildren(new Option('식물 선택', ''), new Option('직접 입력', 'manual'))
   const groups = [
     ['엑셀에서 가져온 식물', 'upload', uploaded],
-    ['초기 도감', 'catalog', plants],
+    ['실내 반려식물', 'indoor', indoorPlants],
+    ['초기 도감', 'catalog', corePlants],
+    ['추가 국내 식물 100종', 'extended', extraPlants],
     ['첨부 관리표', 'original', originals]
   ]
   for (const [label, key, entries] of groups) {
@@ -697,8 +1089,12 @@ function populatePicker() {
 function setPlantDefaults(plant) {
   form.elements.namedItem('name').value = plant.name ?? ''
   form.elements.namedItem('scientific').value = plant.scientific ?? ''
+  form.elements.namedItem('guideId').value = plant.guideId ?? ''
   const recommend = findRecommendation(plant)
   for (const field of careFields) form.elements.namedItem(field).value = plant[field] ?? recommend?.[field] ?? ''
+  const placements = plant.seasonalLocations ?? seasonalPlacementFor(recommend?.profile)
+  for (const season of seasons) form.elements.namedItem(`placement-${season}`).value = placements[season] ?? ''
+  updateRegistrationPlacement()
   $('#recommendation-status').textContent = recommend ? `기본 추천 자료 · ${recommend.source}` : ''
   conditionFields.forEach((field, index) => {
     field.value = String(plant.conditions?.[index] ?? '')
@@ -746,10 +1142,18 @@ function appendPlanField(plan) {
 
 function openEditor(plant = {}, edit = false, showPlans = false) {
   editingId = edit ? plant.id : null
+  actualLocationChosen = false
   returnToCare = showPlans
   customDraft = [...(plant.customCare ?? [])]
   archivedDraft = [...(plant.archivedCare ?? [])]
   form.reset()
+  const suggestions = [
+    ...places.values(), ...extraLocations,
+    ...saved.flatMap((entry) => Object.values(entry.seasonalLocations ?? {}))
+  ]
+  locationInput.replaceChildren(new Option('미지정', ''), ...[...places].map(([code, name]) => new Option(name, code)))
+  for (const name of suggestions.filter(Boolean)) ensureLocationOption(locationOption(name))
+  ensureLocationOption(plant.actualPlace)
   $('#form-error').textContent = ''
   for (const details of form.querySelectorAll('details')) details.open = false
   $('#care-plan-editor').open = showPlans
@@ -758,7 +1162,7 @@ function openEditor(plant = {}, edit = false, showPlans = false) {
   carePlans(plant).forEach((plan) => appendPlanField(plan))
   $('#editor-title').textContent = edit ? '식물 수정' : '식물 추가'
   populatePicker()
-  const groups = [['upload', uploaded], ['catalog', plants], ['original', originals]]
+  const groups = [['upload', uploaded], ['indoor', indoorPlants], ['catalog', corePlants], ['extended', extraPlants], ['original', originals]]
   const group = groups.find(([, entries]) => entries.includes(plant))
   const uploadedMatch = plant.name && uploaded.find((entry) => searchable(entry.name) === searchable(plant.name)
     && (!entry.scientific || !plant.scientific || searchable(entry.scientific) === searchable(plant.scientific)))
@@ -798,9 +1202,13 @@ $('#add-custom-care').addEventListener('click', () => {
   status.textContent = `‘${title}’을 추가했습니다. 저장하면 이 화분에 적용됩니다.`
 })
 
+locationInput.addEventListener('change', () => { actualLocationChosen = true })
+form.elements.namedItem('registeredDate').addEventListener('input', updateRegistrationPlacement)
+for (const season of seasons) form.elements.namedItem(`placement-${season}`).addEventListener('input', updateRegistrationPlacement)
+
 picker.addEventListener('change', () => {
   const [group, index] = picker.value.split(':')
-  const entries = { upload: uploaded, catalog: plants, original: originals }
+  const entries = { upload: uploaded, indoor: indoorPlants, catalog: corePlants, extended: extraPlants, original: originals }
   setPlantDefaults(entries[group]?.[index] ?? {})
   $('#manual-name').hidden = group !== 'manual'
   if (group === 'manual') form.elements.namedItem('name').focus()
@@ -838,6 +1246,7 @@ form.addEventListener('submit', (event) => {
     id: editingId ?? crypto.randomUUID(),
     name,
     scientific: values.get('scientific').trim(),
+    guideId: values.get('guideId'),
     nickname: values.get('nickname').trim(),
     actualPlace: values.get('actualPlace'),
     lastWateredDate: waterHistory.at(-1) ?? '',
@@ -852,6 +1261,7 @@ form.addEventListener('submit', (event) => {
       startDate: previousPlans.get(id)?.interval ? previousPlans.get(id).startDate ?? today : today
     }])),
     ...Object.fromEntries(careFields.map((field) => [field, values.get(field).trim()])),
+    seasonalLocations: Object.fromEntries(seasons.map((season) => [season, values.get(`placement-${season}`).trim()])),
     conditions: conditionFields.map((field) => field.value || null)
   }
   const next = editingId ? saved.map((entry) => entry.id === editingId ? plant : entry) : [...saved, plant]
@@ -923,6 +1333,36 @@ $('#remove-photo').addEventListener('click', async () => {
     $('#photo-file').disabled = false
   }
 })
+$('#export-backup').addEventListener('click', async (event) => {
+  const button = event.currentTarget
+  const status = $('#backup-status')
+  if (!globalThis.JSZip) {
+    status.textContent = '엑셀 기능을 불러오지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.'
+    return
+  }
+  button.disabled = true
+  status.textContent = '백업 파일을 만드는 중입니다.'
+  try {
+    const zip = await buildBackupWorkbook(globalThis.JSZip, saved, uploaded, { labelForPlace })
+    const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = `PLANT-FIT-백업-${seoulDate.format(new Date())}.xlsx`
+    document.body.append(link)
+    link.hidden = true
+    link.click()
+    setTimeout(() => {
+      link.remove()
+      URL.revokeObjectURL(link.href)
+    }, 1000)
+    status.textContent = `식물 ${saved.length}개의 기록을 엑셀로 내보냈습니다.`
+  } catch {
+    status.textContent = '백업 파일을 만들지 못했습니다.'
+  } finally {
+    button.disabled = false
+  }
+})
+
 $('#import-workbook').addEventListener('click', async (event) => {
   const fileInput = $('#workbook-file')
   const file = fileInput.files[0]
@@ -948,7 +1388,7 @@ $('#import-workbook').addEventListener('click', async (event) => {
 })
 $('#load-recommendations').addEventListener('click', () => {
   const values = new FormData(form)
-  const recommendation = findRecommendation({ name: values.get('name'), scientific: values.get('scientific') })
+  const recommendation = findRecommendation({ name: values.get('name'), scientific: values.get('scientific'), guideId: values.get('guideId') })
   if (!recommendation) {
     $('#recommendation-status').textContent = '확인된 추천값이 없습니다. 식물 이름이나 학명을 확인하거나 직접 입력하세요.'
     return
@@ -957,6 +1397,12 @@ $('#load-recommendations').addEventListener('click', () => {
     const input = form.elements.namedItem(field)
     if (!input.value.trim() && recommendation[field]) input.value = recommendation[field]
   }
+  const locations = seasonalPlacementFor(recommendation.profile)
+  for (const season of seasons) {
+    const field = form.elements.namedItem(`placement-${season}`)
+    if (!field.value.trim() && locations[season]) field.value = locations[season]
+  }
+  updateRegistrationPlacement()
   $('#recommendation-status').textContent = `비어 있는 항목에 추천값을 불러왔습니다. 자료 · ${recommendation.source}`
 })
 $('#close-detail').addEventListener('click', () => $('#plant-detail').close())
@@ -994,7 +1440,15 @@ for (const selector of ['#source', '#category', '#season', '#search']) {
   })
 }
 
-const pages = { collection: '내 식물', library: '식물 도감', spreadsheet: '엑셀 양식' }
+const pages = { collection: '내 식물', library: '식물 도감', recommend: '식물 추천', diagnose: '증상 진단', spreadsheet: '엑셀 양식', account: '계정' }
+function showAccount(mode, focus = false) {
+  $('#login-preview').hidden = mode !== 'login'
+  $('#signup-preview').hidden = mode !== 'signup'
+  if (focus) $(`#${mode}-preview-title`).focus()
+}
+$('#account-link').addEventListener('click', () => showAccount('login'))
+$('#account-signup').addEventListener('click', () => showAccount('signup', true))
+$('#account-login').addEventListener('click', () => showAccount('login', true))
 function goToPlant(id) {
   const route = `#plant/${encodeURIComponent(id)}`
   if (location.hash !== route) location.hash = route
@@ -1009,18 +1463,21 @@ function showPage() {
   $('#quick-plants').hidden = active !== 'collection'
   for (const id of Object.keys(pages)) {
     $(`#${id}`).hidden = id !== active || (id === 'collection' && Boolean(plant))
-    const link = $(`nav a[href="#${id}"]`)
+    const link = id === 'account' ? $('#account-link') : $(`nav a[href="#${id}"]`)
     if (id === active) link.setAttribute('aria-current', 'page')
     else link.removeAttribute('aria-current')
   }
   $('#page-title').textContent = pages[active]
   document.title = `PLANT FIT · ${plant ? plant.nickname || plant.name : pages[active]}`
   if (plant && !dashboard.open) openOwnedDetail(plant)
+  if (active === 'diagnose') renderDiagnosis()
   window.scrollTo(0, 0)
 }
 window.addEventListener('hashchange', showPage)
 renderCatalog()
 renderCalendar()
 renderSaved()
+renderDiagnosePlants()
+renderRecommend()
 if (uploaded.length) updateImportStatus()
 showPage()

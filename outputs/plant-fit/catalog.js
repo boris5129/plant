@@ -1,3 +1,6 @@
+import { extraPlants, climateFor } from './plant-climate.js'
+import profiles from './indoor-reference.js'
+
 const sources = {
   guide: ['농촌진흥청 반려식물 재배 안내', 'https://www.rda.go.kr/middlePopOpenPopNongsaroDBView.do?no=1620'],
   indoor: ['농사로 실내정원 장식 사례', 'https://www.nongsaro.go.kr/portal/ps/psz/psza/contentMain.ps?menuId=PS03161'],
@@ -5,7 +8,7 @@ const sources = {
   survey: ['N-Survey 봄철 재배 희망 식물 조사', 'https://www.n-survey.co.kr/library/QS-newplantinspring/']
 }
 
-const plants = [
+const corePlants = [
   ['monstera', '몬스테라', 'Monstera deliciosa', '덩굴·잎', '델리시오사', 'survey'],
   ['pothos', '스킨답서스', 'Epipremnum aureum', '덩굴·잎', '포토스', 'guide'],
   ['snake', '산세베리아', 'Dracaena trifasciata', '다육·직립', '산세비에리아 · Sansevieria trifasciata', 'guide'],
@@ -29,11 +32,96 @@ const plants = [
 ].map(([id, name, scientific, group, aliases, source, note]) =>
   ({ id, name, scientific, group, aliases, source: sources[source], note }))
 
-const types = ['관엽', '덩굴', '고무나무', '야자', '다육·선인장', '고사리', '꽃식물', '기타']
+const plants = [...corePlants, ...extraPlants]
+
+const types = ['관엽', '덩굴', '고무나무', '야자', '다육·선인장', '고사리', '꽃식물', '기타', '나무·야자']
 const catalogTypes = [1,1,4,4,2,6,3,0,4,0,3,5,0,0,1,1,1,0,2,6]
 const originalTypes = [4,6,2,4,4,2,5,0,6,1,4,6,7,0,4,4,1,4,1,6,7,0,0,4,4,5,7,0,2,0,0,4,4,0,0,0,0,0,4,4,1,0,5]
-plants.forEach((plant, index) => { plant.group = types[catalogTypes[index]] })
+corePlants.forEach((plant, index) => { plant.group = types[catalogTypes[index]] })
 const originalGroup = (id) => types[originalTypes[id - 1]] ?? types.at(-1)
+const indoorProfiles = profiles.map(([guideId, name, scientific, aliases, group, light, winter, humidity, water]) => ({
+  guideId, name, scientific, aliases, group, light, winter, humidity, water
+}))
+const landscapeNames = /가울테리아|골드크레스트|돈나무|동백|둥근잎 아랄리아|듀란타|드라세나 드라코|디지고데카|소철|백량금|백정화|병솔나무|부겐빌레아|브룬펠시아|쉐플레라|아라우카리아|유카|익소라|치자나무|파키라|팔손이나무|피라칸사|폴리시아스|해피트리|협죽도|호주매/
+const featuredNames = [
+  '몬스테라', '스킨답서스', '산세베리아', '금전수', '스파티필룸', '보스톤고사리', '테이블야자', '접란',
+  '수박페페로미아', '아이비', '피토니아 핑크스타', '아프리칸 바이올렛', '팔레놉시스(호접란)', '호야', '칼랑코에'
+]
+const priority = new Map(featuredNames.map((name, index) => [name, index]))
+const indoorPlants = indoorProfiles.filter(({ name, group }) =>
+  group !== '고무나무' && (group !== '야자' || name === '테이블야자') && !landscapeNames.test(name))
+  .sort((first, second) => (priority.get(first.name) ?? priority.size) - (priority.get(second.name) ?? priority.size))
+const indoorById = new Map(indoorProfiles.map((plant) => [plant.guideId, plant]))
+const sameName = (value) => (value ?? '').normalize('NFKC').replace(/\s+/g, '').toLowerCase()
+const seasons = ['봄', '여름', '가을', '겨울']
+const referenceName = '농촌진흥청 농사로 · 실내정원용 식물'
+const additionalWater = {
+  '19707': { 1: '잎이 시들며 여름 휴면에 들어가면 건조하게 쉬게 하고, 초가을에 물주기를 재개하세요.' },
+  '19711': {
+    0: '늦봄부터 빗물 등으로 잎에 수분을 공급하고, 물을 준 뒤 말리세요.',
+    1: '잎에 수분을 공급한 뒤 통풍이 되는 곳에서 말리세요.',
+    2: '초·중가을까지 잎에 수분을 공급하되 계속 젖어 있지 않게 하세요.'
+  }
+}
+
+function seasonalWater(profile) {
+  return profile.water.map((value, index) => value || additionalWater[profile.guideId]?.[index] || '')
+}
+
+function profileSource(profile) {
+  return Object.hasOwn(additionalWater, profile.guideId) ? `${referenceName} · RHS 계절별 보완` : referenceName
+}
+
+function seasonalPlacementFor(profile) {
+  if (!profile?.light) return {}
+  const highOnly = profile.light.startsWith('높은 광도')
+  const shade = profile.light.startsWith('낮은 광도') && !profile.light.includes('높은 광도')
+  const regular = highOnly ? '밝은 창가 또는 식물등 아래'
+    : shade ? '강한 직사광이 닿지 않는 실내' : '간접광이 드는 실내 창가'
+  return {
+    봄: regular,
+    여름: highOnly ? '밝고 통풍이 되는 창가 · 한낮 과열 확인' : '햇빛을 커튼으로 거른 실내 창가',
+    가을: regular,
+    겨울: `${regular} · 야간 냉기 피하기${profile.winter ? ` (겨울 최저온도 참고 ${profile.winter})` : ''}`
+  }
+}
+
+function lightExamples(light) {
+  const levels = [
+    ['낮은 광도', '빛이 약한 자리 · 창에서 조금 떨어져도 낮에 자연광이 닿는 선반'],
+    ['중간 광도', '은은하게 밝은 자리 · 창 가까이에서 커튼을 통과하거나 벽에 반사된 빛이 드는 곳'],
+    ['높은 광도', '낮에 아주 밝은 자리 · 큰 창 가까이에서 충분한 빛을 받는 곳']
+  ]
+  const examples = levels.filter(([level]) => light?.includes(level)).map(([, example]) => example)
+  if (!examples.length) return ''
+  return [...examples, '같은 창가도 방향, 계절, 커튼에 따라 밝기가 달라집니다. 높은 광도에서도 강한 직사광은 식물에 따라 피하세요.'].join('\n')
+}
+
+function indoorProfile(plant) {
+  if (plant.guideId) return indoorById.get(plant.guideId)
+  const name = sameName(plant.name)
+  const scientific = sameName(plant.scientific)
+  return indoorProfiles.find((entry) => (scientific && sameName(entry.scientific) === scientific)
+    || (name && sameName(entry.name) === name && (!scientific || !entry.scientific)))
+}
+
+function profileGuide(profile) {
+  const water = seasonalWater(profile)
+  const available = water.filter(Boolean)
+  const unique = [...new Set(available)]
+  return {
+    title: '식물별 관리 정보',
+    source: profileSource(profile),
+    items: {
+      '빛': profile.light || '자료 없음',
+      ...(profile.light ? { '밝기 쉽게 보기': lightExamples(profile.light) } : {}),
+      '물주기': unique.length === 1 && available.length === 4 ? unique[0] : available.length ? '아래 계절별 흙 상태를 기준으로 확인하세요.' : '자료 없음',
+      '겨울 최저온도': profile.winter || '자료 없음',
+      '공중 습도': profile.humidity || '자료 없음',
+      ...Object.fromEntries(seasons.map((season, index) => [`${season} 물주기`, water[index] || '자료 없음']))
+    }
+  }
+}
 
 const seasonalCare = {
   봄: '새잎이 나오기 시작하면 흙이 마르는 속도를 다시 확인하세요. 분갈이는 필요한 화분부터 검토하세요.',
@@ -115,26 +203,70 @@ const groupCare = {
   꽃식물: ['RHS 실내식물 관리 안내', '꽃이 피는 실내식물은 채광 요구량이 높은 경우가 많습니다. 꽃을 위한 빛과 물의 양은 해당 종의 기준을 확인하세요.']
 }
 
+function climateItems(plant) {
+  const climate = climateFor(plant)
+  const seasonal = Object.fromEntries(Object.entries({ 봄: 'spring', 여름: 'summer', 가을: 'autumn', 겨울: 'winter' })
+    .map(([label, key]) => [`${label} 관리`, climate.seasons[key]]))
+  const environment = {
+    '냉해 기준(보수적 참고)': `${climate.minTemp}°C 아래면 보호 장소로 이동 권장 · ${climate.cold}`,
+    '흙 건조 민감도': climate.soilDry,
+    '건조한 공기 민감도': `${climate.airDry} · 권장 습도 참고 ${climate.humidityMin}% 이상`,
+    '이동 권장': climate.place
+  }
+  return { climate, seasonal, environment }
+}
+
 function careFor(plant) {
+  const profile = indoorProfile(plant)
   const specific = plantCare.find(([match]) => match.test(plant.scientific?.trim()))
-  if (specific) return { title: specific[1], source: specific[2], items: specific[3] }
+  const { climate, seasonal, environment } = climateItems(plant)
+  const withClimate = (guide) => ({ ...guide, items: { ...guide.items, ...environment, ...seasonal } })
+  if (plant.guideId && profile) return withClimate(profileGuide(profile))
+  if (specific && profile) {
+    const guide = profileGuide(profile)
+    return withClimate({ ...guide, source: `${guide.source} · ${specific[2]}`, items: { ...specific[3], ...guide.items } })
+  }
+  if (specific) return withClimate({ title: specific[1], source: specific[2], items: specific[3] })
+  if (profile) return withClimate(profileGuide(profile))
   const [source, tip] = groupCare[plant.group] ?? [
     'RHS 실내식물 관리 안내',
     '화분의 흙이 젖어 있는지, 배수구가 막히지 않았는지 확인하세요. 빛과 온도에 따라 흙이 마르는 속도가 달라집니다.'
   ]
-  return { title: '종별 관리 자료 확인 중', source, items: { '실내 관리 참고': tip } }
+  return { title: '계절·환경 기본 관리 기준', source: `${source} · 농사로 식물 유형별 기본값`, items: {
+    '실내 관리 참고': tip,
+    ...environment,
+    '물주기 기본값': climate.watering,
+    ...seasonal
+  } }
 }
 
 function recommendationFor(plant) {
+  const profile = indoorProfile(plant)
   const specific = plantCare.find(([match]) => match.test(plant.scientific?.trim()))
-  if (!specific) return null
-  const [, , source, items] = specific
+  const climate = climateFor(plant)
+  if (profile && (plant.guideId || !specific)) {
+    const water = seasonalWater(profile)
+    return {
+      source: profileSource(profile),
+      wateringRule: water.some(Boolean)
+        ? [...new Set(water.filter(Boolean))].length === 1 && water.every(Boolean) ? water[0] : '계절별 물주기 기준을 확인한 뒤 물을 주세요.'
+        : climate.watering,
+      seasonalRule: seasons.flatMap((season, index) => water[index] ? [`${season} · ${water[index]}`] : []).join('\n'),
+      recommendedPlace: profile.light ? `빛 조건 ${profile.light}` : '',
+      profile,
+      climate
+    }
+  }
+  const source = specific?.[2] ?? '농촌진흥청 농사로 · 식물 유형별 계절 관리 기본값'
+  const items = specific?.[3] ?? {}
   return {
     source,
-    wateringRule: items['물주기'] ?? '',
-    seasonalRule: items['계절 관리'] ?? '',
-    recommendedPlace: items['온도·배치'] ?? items['빛'] ?? ''
+    wateringRule: items['물주기'] ?? climate.watering,
+    seasonalRule: items['계절 관리'] ?? `봄: ${climate.seasons.spring} 여름: ${climate.seasons.summer} 가을: ${climate.seasons.autumn} 겨울: ${climate.seasons.winter}`,
+    recommendedPlace: items['온도·배치'] ?? items['빛'] ?? `${climate.minTemp}°C 아래 또는 서리 예보 시 보호 장소로 이동하세요. ${climate.place}`,
+    profile,
+    climate
   }
 }
 
-export { plants, types, originalGroup, seasonalCare, careFor, recommendationFor }
+export { corePlants, plants, indoorPlants, types, originalGroup, seasonalCare, seasons, careFor, recommendationFor, seasonalPlacementFor, lightExamples }
