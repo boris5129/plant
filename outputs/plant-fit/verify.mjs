@@ -1,13 +1,22 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { plants } from './catalog.js'
+import os from 'node:os'
+import { pathToFileURL } from 'node:url'
+import { corePlants as plants, plants as allPlants, indoorPlants, careFor, recommendationFor } from './catalog.js'
 import source from './original-data.js'
 import { carePlans, datesFor, nextCareDate } from './care.js'
 
 assert.equal(plants.length, 20)
 assert.equal(new Set(plants.map((plant) => plant.id)).size, 20)
+assert(indoorPlants.length > 100 && indoorPlants.length < 207)
+assert.deepEqual(indoorPlants.slice(0, 3).map(({ name }) => name), ['몬스테라', '스킨답서스', '산세베리아'])
+assert(!indoorPlants.some(({ name }) => /고무나무|윌마|병솔나무|커피나무/.test(name)))
+assert.equal(new Set(indoorPlants.map(({ guideId }) => guideId)).size, indoorPlants.length)
+assert(indoorPlants.every((plant) => Object.keys(careFor(plant).items).length === (plant.light ? 17 : 16)))
+assert.equal(allPlants.length, 120)
+assert(allPlants.every((plant) => careFor(plant).items['겨울 관리'] && recommendationFor(plant).climate))
 assert.equal(source.plants.length, 43)
 assert.equal(source.places.length, 5)
 assert(source.plants.every((row) => row.length === 17 && row.slice(3).every((value) => value === null)))
@@ -15,7 +24,9 @@ const legacy = { registeredDate: '2026-11-24', wateringInterval: 3, lastWateredD
   checkedTasks: { '2026-11:repot': '2026-11-26' }, repotInterval: 20 }
 assert.equal(nextCareDate(legacy, carePlans(legacy).find(({ id }) => id === 'water')), '2026-11-28')
 assert.deepEqual(datesFor(legacy, 'repot'), ['2026-11-26'])
-const url = `http://127.0.0.1:${process.env.PLANT_FIT_PORT ?? 4187}/`
+const standalone = process.env.PLANT_FIT_HTML
+const url = standalone ? pathToFileURL(path.resolve(standalone)).href : `http://127.0.0.1:${process.env.PLANT_FIT_PORT ?? 4187}/`
+if (!standalone) {
 const home = await fetch(url)
 assert.equal(home.headers.get('x-plant-fit'), 'local')
 assert.match(await home.text(), /PLANT FIT/)
@@ -23,6 +34,7 @@ const response = await fetch(new URL('plant-fit-template.xlsx', url))
 assert.equal(response.status, 200)
 assert.deepEqual(Buffer.from(await response.arrayBuffer()), await readFile(new URL('./plant-fit-template.xlsx', import.meta.url)))
 console.log('Catalog, original data and executable workbook download passed')
+}
 
 const dependencies = process.env.PLANT_FIT_DEPENDENCIES
 if (dependencies && process.env.PLANT_FIT_BROWSER) {
@@ -32,8 +44,24 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
     const errors = []
+    const network = []
     page.on('pageerror', (error) => errors.push(error.message))
+    page.on('request', (request) => {
+      if (/^https?:/.test(request.url())) network.push(request.url())
+    })
     await page.goto(url)
+    assert.equal(await page.locator('nav a[href="#account"]').count(), 0)
+    assert.equal(await page.locator('main > .account-toolbar #account-link').count(), 1)
+    await page.locator('#account-link').click()
+    await page.locator('#login-preview').waitFor({ state: 'visible' })
+    await page.locator('#account-signup').click()
+    assert.equal(await page.locator('#signup-preview').isVisible(), true)
+    assert.equal(await page.locator('#login-preview').isVisible(), false)
+    assert.equal(await page.locator('#signup-preview button[disabled]').isDisabled(), true)
+    await page.locator('#account-login').click()
+    assert.equal(await page.locator('#login-preview').isVisible(), true)
+    assert.equal(await page.locator('#account-link').getAttribute('aria-current'), 'page')
+    await page.locator('nav a[href="#collection"]').click()
     await page.locator('#create').click()
     await page.locator('#plant-picker').selectOption('manual')
     await page.locator('[name=name]').fill('직접 추가 테스트')
@@ -65,6 +93,43 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
     await page.locator('#owned button').last().click()
     await page.locator('nav a[href="#library"]').click()
     await page.waitForFunction(() => document.querySelectorAll('#catalog-list li').length === 8)
+    assert.equal(await page.locator('#count').innerText(), `${indoorPlants.length}개`)
+    await page.locator('#search').fill('율마')
+    assert.equal(await page.locator('#catalog-list li').count(), 0)
+    await page.locator('#search').fill('몬스테라')
+    await page.getByRole('button', { name: '몬스테라 상세', exact: true }).click()
+    assert.match(await page.locator('#care-guide').innerText(), /겨울 최저온도/)
+    assert.match(await page.locator('#care-guide').innerText(), /공중 습도/)
+    assert.match(await page.locator('#care-guide').innerText(), /Lux/)
+    assert.match(await page.locator('#care-guide').innerText(), /밝기 쉽게 보기/)
+    assert.match(await page.locator('#care-guide').innerText(), /강한 직사광은 식물에 따라 피하세요/)
+    assert.match(await page.locator('#care-guide').innerText(), /겨울 물주기/)
+    assert.match(await page.locator('#care-guide').innerText(), /겨울 추천 재배 위치/)
+    await page.locator('#add-detail').click()
+    assert.equal(await page.locator('[name=guideId]').inputValue(), '16449')
+    assert.match(await page.locator('[name=seasonalRule]').inputValue(), /봄.*겨울/s)
+    assert.match(await page.locator('[name=placement-겨울]').inputValue(), /겨울 최저온도/)
+    assert.notEqual(await page.locator('#actual-place').inputValue(), '')
+    await page.locator('#seasonal-location-settings summary').click()
+    assert.equal(await page.locator('#seasonal-location-settings input[list]').count(), 0)
+    for (const [season, name] of [['봄', '봄 선반'], ['여름', '여름 창가'], ['가을', '가을 거실'], ['겨울', '겨울 식물등']]) {
+      await page.locator(`[name="placement-${season}"]`).fill(name)
+    }
+    const expectedSeasons = ['겨울', '겨울', '봄', '봄', '봄', '여름', '여름', '여름', '가을', '가을', '가을', '겨울']
+    for (const [index, season] of expectedSeasons.entries()) {
+      await page.locator('[name=registeredDate]').fill(`2025-${String(index + 1).padStart(2, '0')}-01`)
+      assert.equal(await page.locator('#registration-placement-title').innerText(), `${season} 추천 장소`)
+      const recommendation = await page.locator('#registration-placement').innerText()
+      assert.match(recommendation, new RegExp(`^${season} `))
+      assert.equal(await page.locator('#actual-place').inputValue(), `place:${recommendation}`)
+    }
+    await page.locator('#actual-place').selectOption('C')
+    await page.locator('[name=registeredDate]').fill('2025-06-01')
+    assert.equal(await page.locator('#actual-place').inputValue(), 'C')
+    assert.equal(await page.locator('#registration-placement').innerText(), '여름 창가')
+    await page.locator('#close').click()
+    await page.locator('#search').fill('')
+    await page.locator('#source').selectOption('catalog')
     assert.equal(await page.locator('#count').innerText(), '20개')
     assert.equal(await page.locator('#collection').isVisible(), false)
     await page.locator('#catalog-pages button').last().click()
@@ -75,7 +140,7 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
     await page.getByRole('button', { name: '인도고무나무 상세', exact: true }).click()
     assert.match(await page.locator('#care-guide').innerText(), /물주기|계절 관리/)
     assert.match(await page.locator('#care-guide').innerText(), /겨울 실내 관리 참고/)
-    assert.equal(await page.locator('#plant-detail a').count(), 0)
+    assert.equal(await page.locator('#plant-detail a').count(), await page.locator('#care-source a[target=_blank][rel=noreferrer]').count())
     await page.locator('#close-detail').click()
     await page.getByRole('button', { name: '인도고무나무 상세', exact: true }).click()
     await page.locator('#add-detail').click()
@@ -87,10 +152,15 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
     await page.locator('[name=wateringInterval]').fill('7')
     await page.locator('[name=enabled-repot]').check()
     await page.locator('[name=recommendedPlace]').fill('우리 집 거실 창가')
+    await page.locator('#seasonal-location-settings summary').click()
+    const currentMonth = Number(seoulToday.slice(5, 7))
+    const currentSeason = ['봄', '여름', '가을', '겨울'][(Math.floor((currentMonth % 12) / 3) + 3) % 4]
+    await page.locator(`[name="placement-${currentSeason}"]`).fill('서재 동쪽 선반')
     await page.locator('#plant-form button[type=submit]').click()
     await page.getByRole('button', { name: '인도고무나무 관리 상세' }).click()
     await page.locator('#owned-detail-title').waitFor({ state: 'visible' })
     assert.match(await page.locator('#plant-snapshot').innerText(), /일 전 · 2000-01-01/)
+    assert.match(await page.locator('#plant-snapshot').innerText(), /서재 동쪽 선반/)
     assert.equal(await page.locator('#collection').isVisible(), false)
     assert.equal(await page.locator('#owned-detail').evaluate((dialog) => dialog.matches(':modal')), false)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
@@ -144,6 +214,7 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
     await page.reload()
     assert.match(page.url(), /#plant\//)
     await page.locator('#owned-detail-title').waitFor({ state: 'visible' })
+    assert.match(await page.locator('#plant-snapshot').innerText(), /서재 동쪽 선반/)
     assert.match(await page.locator('#plant-snapshot').innerText(), /오늘 · /)
     await page.locator('#owned-photo').waitFor({ state: 'visible' })
     await page.locator('#quick-report').click()
@@ -168,7 +239,7 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
     assert.equal(await page.locator('[name=scientific]').inputValue(), 'Peperomia prostrata')
     await page.locator('[name=nickname]').fill('QA')
     await page.locator('[name=actualPlace]').selectOption('C')
-    await page.locator('#plant-form details:not(#care-plan-editor) summary').click()
+    await page.locator('#plant-form details:has(> #conditions) > summary').click()
     await page.locator('[name=condition-0]').selectOption('1')
     await page.locator('[name=condition-9]').selectOption('2')
     await page.locator('#plant-form button[type=submit]').click()
@@ -187,6 +258,7 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
     await page.locator('nav a[href="#spreadsheet"]').click()
     const [download] = await Promise.all([page.waitForEvent('download'), page.locator('a[download]').click()])
     assert.equal(await download.failure(), null)
+    assert.deepEqual(await readFile(await download.path()), await readFile(new URL('./plant-fit-template.xlsx', import.meta.url)))
     if (process.env.PLANT_FIT_ORIGINAL_WORKBOOK) {
       await page.locator('#workbook-file').setInputFiles(process.env.PLANT_FIT_ORIGINAL_WORKBOOK)
       await page.locator('#import-workbook').click()
@@ -241,6 +313,7 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
     await page.setViewportSize({ width: 1440, height: 900 })
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1440)
     assert.deepEqual(errors, [])
+    if (standalone) assert.deepEqual(network, [])
     const reminders = await browser.newPage()
     await reminders.clock.setFixedTime(new Date('2026-11-25T03:00:00Z'))
     await reminders.goto(url)
@@ -307,5 +380,38 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
     console.log('Browser CRUD, download, desktop and mobile checks passed')
   } finally {
     await browser.close()
+  }
+  if (standalone) {
+    const temp = await realpath(os.tmpdir())
+    const directory = await mkdtemp(path.join(temp, 'plantfit-html-qa-'))
+    const launch = () => chromium.launchPersistentContext(directory, { executablePath: process.env.PLANT_FIT_BROWSER })
+    let context
+    try {
+      context = await launch()
+      let page = context.pages()[0]
+      await page.goto(url)
+      await page.locator('#create').click()
+      await page.locator('#plant-picker').selectOption('manual')
+      await page.locator('[name=name]').fill('HTML 저장 확인')
+      await page.locator('#plant-form button[type=submit]').click()
+      await page.getByRole('button', { name: 'HTML 저장 확인 관리 상세' }).click()
+      await page.locator('#photo-file').waitFor({ state: 'visible' })
+      const png = Buffer.from(await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1]), 'base64')
+      await page.locator('#photo-file').setInputFiles({ name: 'test.png', mimeType: 'image/png', buffer: png })
+      await page.locator('#owned-photo').waitFor({ state: 'visible' })
+      await context.close()
+      context = await launch()
+      page = context.pages()[0]
+      await page.goto(url)
+      await page.getByRole('button', { name: 'HTML 저장 확인 관리 상세' }).click()
+      await page.locator('#owned-photo').waitFor({ state: 'visible' })
+      console.log('Standalone HTML kept plant records and photos after closing and reopening Chrome')
+    } finally {
+      await context?.close()
+      const actual = await realpath(directory)
+      assert.equal(path.dirname(actual), temp)
+      assert(path.basename(actual).startsWith('plantfit-html-qa-'))
+      await rm(actual, { recursive: true, force: true, maxRetries: 2 })
+    }
   }
 }

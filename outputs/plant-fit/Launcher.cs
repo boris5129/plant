@@ -18,6 +18,7 @@ internal static class Launcher
         { "/app.js", new[] { "app.js", "text/javascript; charset=utf-8" } },
         { "/catalog.js", new[] { "catalog.js", "text/javascript; charset=utf-8" } },
         { "/plant-climate.js", new[] { "plant-climate.js", "text/javascript; charset=utf-8" } },
+        { "/indoor-reference.js", new[] { "indoor-reference.js", "text/javascript; charset=utf-8" } },
         { "/workbook.js", new[] { "workbook.js", "text/javascript; charset=utf-8" } },
         { "/photos.js", new[] { "photos.js", "text/javascript; charset=utf-8" } },
         { "/growth.js", new[] { "growth.js", "text/javascript; charset=utf-8" } },

@@ -1,9 +1,16 @@
 # PLANT FIT 로컬 첫 버전
 
+## 단일 HTML 사용
+
+상위 폴더의 `PlantFit.html`을 Chrome으로 직접 엽니다. 사용자에게는 이 파일 하나만 전달합니다. 업데이트할 때 기존 파일과 같은 이름과 위치에 저장하고 같은 Chrome 프로필을 사용합니다. localhost 버전의 브라우저 저장소와는 별도입니다.
+
+소스를 수정한 다음 `node outputs/plant-fit/build-html.mjs`로 단일 HTML을 다시 만듭니다. Node.js는 제작 과정에만 필요합니다. `PLANT_FIT_HTML` 환경 변수에 HTML 경로를 지정해 기존 Chrome 검증을 단일 파일에 적용합니다.
+
 Windows에서 `PlantFit.exe`를 더블클릭하면 기본 브라우저에서 `http://127.0.0.1:4187/`이 열립니다. 실행 창을 닫으면 서버가 종료됩니다. 실행 파일에 화면과 엑셀 양식이 포함되어 있으며 Java, Node.js, DB, 도메인이 필요하지 않습니다. 기본 브라우저에서 로컬 저장을 허용해야 내 식물이 유지됩니다. 같은 브라우저 프로필을 사용하세요.
 
 - **내 식물**이 시작 화면입니다. 직접 추가하거나 도감에서 찾을 수 있으며 목록은 한 페이지에 8개씩 표시됩니다.
-- **식물 도감**에서 기본 예시 20종, 추가 국내 재배 식물 100종, 첨부 관리표 43개를 각각 찾아볼 수 있습니다. 이름·학명 검색과 식물 종류 필터를 지원합니다.
+- **식물 도감**에서 실내 반려식물(농사로 실내정원용 식물 기준), 초기 예시 20종, 추가 국내 재배 식물 100종, 첨부 관리표 43개를 각각 찾아볼 수 있습니다. 이름·학명 검색과 식물 종류 필터를 지원하며, 계절을 고르면 해당 계절의 실내 점검 안내를 볼 수 있습니다. 실내 반려식물은 빛, 겨울 최저온도, 공중 습도, 계절별 물주기를 함께 보여 줍니다.
+- 오른쪽 위 **로그인**은 계정 화면 미리보기입니다. 실제 계정 등록과 로그인은 웹 버전에서 제공할 예정입니다.
 - **식물 추가**에서 이름, 학명, 화분 별명, 실제 위치, 계절별 성장, 관리 코드 및 추천 장소를 입력합니다. 같은 종류의 화분도 여러 개 등록할 수 있습니다.
 - **내 식물**에서 등록한 화분을 수정하거나 삭제합니다.
 - 화분 이름을 누르면 최근 물주기, 다음 관리 예정일, 계절별 기준과 추천 장소를 확인합니다. 오늘 물주기를 기록하거나 수정 화면에서 과거 날짜와 기준을 직접 입력할 수 있습니다.
@@ -23,15 +30,13 @@ Windows에서 `PlantFit.exe`를 더블클릭하면 기본 브라우저에서 `ht
 
 Windows에서는 `Open-PlantFit.cmd`를 더블클릭하면 로컬 서버를 시작하고 Chrome에서 `http://127.0.0.1:4187/`을 엽니다. 서버는 이 컴퓨터에서만 접속할 수 있습니다. 명령줄에서는 `node outputs/plant-fit/serve.mjs`로 실행합니다. EXE와 Node 서버는 같은 포트에서 동시에 시작할 수 없습니다. 같은 주소와 Chrome 프로필에서 기존 데이터를 확인할 수 있습니다.
 
-단일 HTML 배포본은 프로젝트 루트에서 `node outputs/plant-fit/build-standalone.mjs`로 다시 생성합니다.
-
 실행 파일을 다시 빌드하려면 이 폴더에서 아래 PowerShell 명령을 실행합니다.
 
 ```powershell
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-& $compiler /nologo /target:exe /optimize+ /out:PlantFit.exe /resource:index.html /resource:app.js /resource:catalog.js /resource:plant-climate.js /resource:original-data.js /resource:style.css /resource:plant-fit-template.xlsx /resource:workbook.js /resource:photos.js /resource:growth.js /resource:care.js /resource:jszip.min.js /resource:JSZip-LICENSE.markdown Launcher.cs
+& $compiler /nologo /target:exe /optimize+ /out:PlantFit.exe /resource:index.html /resource:app.js /resource:catalog.js /resource:plant-climate.js /resource:indoor-reference.js /resource:original-data.js /resource:style.css /resource:plant-fit-template.xlsx /resource:workbook.js /resource:photos.js /resource:growth.js /resource:care.js /resource:jszip.min.js /resource:JSZip-LICENSE.markdown Launcher.cs
 ```
 
-서버는 `plant-climate.js`도 제공해야 합니다. `PlantFit.exe`를 다시 빌드할 때에는 `plant-climate.js`를 리소스에 추가하세요.
+서버는 `plant-climate.js`와 `indoor-reference.js`도 제공해야 합니다. `PlantFit.exe`를 다시 빌드할 때 두 파일을 리소스에 포함하세요.
 
 현재 버전은 사진과 기록을 브라우저에 저장합니다. 계정과 서버 DB, 저장 데이터 내보내기, 기상 연동과 연간 성장 분석은 후속 단계입니다.

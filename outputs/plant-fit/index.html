@@ -19,14 +19,17 @@
     <div id="quick-plants" class="quick-plants" aria-label="최근 등록한 화분"></div>
   </aside>
   <main>
+    <div class="account-toolbar">
+      <a id="account-link" href="#account">로그인</a>
+    </div>
     <header>
       <div><p class="kicker">반려식물 관리</p><h1 id="page-title">내 식물</h1></div>
     </header>
     <section id="library" class="panel" hidden>
-      <p>초기 도감과 첨부 관리표에서 찾아 내 식물에 추가하세요.</p>
+      <p>실내식물의 빛, 습도와 계절별 물주기 기준을 확인하고 내 식물에 추가하세요.</p>
       <div class="controls">
         <label>목록
-          <select id="source"><option value="catalog">기본 도감 · 20종</option><option value="extended">추가 국내 식물 · 100종</option><option value="original">첨부 관리표 · 43개</option></select>
+          <select id="source"><option value="indoor">실내 반려식물</option><option value="catalog">초기 도감 · 20종</option><option value="extended">추가 국내 식물 · 100종</option><option value="original">첨부 관리표 · 43개</option></select>
         </label>
         <label>식물 검색
           <input id="search" type="search" placeholder="식물 이름">
@@ -78,6 +81,25 @@
         <button id="import-workbook" type="button">선택 목록에 반영</button>
         <p id="import-status" role="status"></p>
       </div>
+    </section>
+    <section id="account" class="panel account-panel" aria-label="계정 화면" hidden>
+      <p class="meta">화면 미리보기입니다. 실제 계정 등록과 로그인은 웹 버전에서 제공할 예정입니다.</p>
+      <section id="login-preview" class="account-fields" aria-labelledby="login-preview-title">
+        <h2 id="login-preview-title" tabindex="-1">로그인</h2>
+        <label>이메일<input type="email" placeholder="name@example.com" disabled></label>
+        <label>비밀번호<input type="password" placeholder="비밀번호" disabled></label>
+        <button type="button" disabled>로그인</button>
+        <div class="account-next"><span>처음 이용하시나요?</span><button id="account-signup" class="secondary" type="button" aria-controls="signup-preview">회원가입</button></div>
+      </section>
+      <section id="signup-preview" class="account-fields" aria-labelledby="signup-preview-title" hidden>
+        <h2 id="signup-preview-title" tabindex="-1">회원가입</h2>
+        <label>이름<input type="text" placeholder="사용할 이름" disabled></label>
+        <label>이메일<input type="email" placeholder="name@example.com" disabled></label>
+        <label>비밀번호<input type="password" placeholder="비밀번호" disabled></label>
+        <label>비밀번호 확인<input type="password" placeholder="비밀번호 다시 입력" disabled></label>
+        <button type="button" disabled>회원가입</button>
+        <div class="account-next"><span>이미 계정이 있으신가요?</span><button id="account-login" class="secondary" type="button" aria-controls="login-preview">로그인으로 돌아가기</button></div>
+      </section>
     </section>
     <p id="message" role="status" class="status"></p>
   </main>
@@ -206,9 +228,16 @@
       <label id="choose-plant">식물 이름<select id="plant-picker" required></select></label>
       <label id="manual-name" hidden>식물 이름 직접 입력<input name="name" maxlength="120"></label>
       <input name="scientific" type="hidden">
+      <input name="guideId" type="hidden">
       <label>화분 별명<input name="nickname" maxlength="120"></label>
-      <label>실제 재배 위치<select id="actual-place" name="actualPlace"></select></label>
       <label>식물 등록일<input name="registeredDate" type="date" required></label>
+      <div class="actual-location-row">
+        <label>실제 재배 위치<select id="actual-place" name="actualPlace" aria-describedby="registration-placement"></select></label>
+        <div class="registration-placement">
+          <strong id="registration-placement-title">등록일 기준 추천 장소</strong>
+          <p id="registration-placement" aria-live="polite"></p>
+        </div>
+      </div>
       <p class="meta">첫 관리 예정일은 식물 등록일과 각 항목의 간격으로 계산합니다.</p>
       <label>최근 물주기 날짜<input name="lastWateredDate" type="date"></label>
       <details id="care-plan-editor" class="care-settings">
@@ -228,6 +257,16 @@
         <label>물주기 기준<textarea name="wateringRule" rows="2" maxlength="500"></textarea></label>
         <label>계절별 관리<textarea name="seasonalRule" rows="2" maxlength="500"></textarea></label>
         <label>추천 장소<textarea name="recommendedPlace" rows="2" maxlength="500"></textarea></label>
+        <details id="seasonal-location-settings">
+          <summary>계절별 추천 재배 위치</summary>
+          <p class="meta">장소를 직접 입력하세요. 추천 위치는 화분의 실제 위치와 별도로 기록됩니다.</p>
+          <div class="fields">
+            <label>봄 추천 위치<input name="placement-봄" maxlength="160"></label>
+            <label>여름 추천 위치<input name="placement-여름" maxlength="160"></label>
+            <label>가을 추천 위치<input name="placement-가을" maxlength="160"></label>
+            <label>겨울 추천 위치<input name="placement-겨울" maxlength="160"></label>
+          </div>
+        </details>
       </section>
       <details>
         <summary>계절·관리 기준·추천 장소</summary>
