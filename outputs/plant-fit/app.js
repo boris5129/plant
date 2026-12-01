@@ -6,6 +6,8 @@ import { buildBackupWorkbook } from './backup.js'
 import { readPhoto, savePhoto, deletePhoto } from './photos.js'
 import { growthPhotoId, metric, showDashboardTrend, showGrowth } from './growth.js'
 import { basicCare, carePlans, datesFor as routineDates, nextCareDate, setCompletion } from './care.js'
+import { seasonalTasks, tripLength, tripPhase, vacationPlan, vacationChecklist, badges as diaryBadges, buyingGuide, buyingTips, plantUrl } from './extras.js'
+import { beginnerInfo, toxicitySource, waterNeed, soilMethod, soilStates, wateringBasics, firstMonthSteps, plantDay, symptoms, diagnose, recommendQuestions, recommendPlants } from './beginner.js'
 
 const $ = (selector) => document.querySelector(selector)
 const key = 'plant-fit.plants.v1'
@@ -157,6 +159,7 @@ function openDetail(plant) {
   $('#detail-title').textContent = plant.name
   $('#detail-meta').textContent = plant.group ?? ''
   $('#care-heading').textContent = guide.title
+  renderBeginnerCard($('#detail-beginner'), plant, findRecommendation(plant)?.profile)
   const items = { ...guide.items }
   const season = $('#season').value
   const placements = seasonalPlacementFor(findRecommendation(plant)?.profile)
@@ -179,6 +182,7 @@ function openDetail(plant) {
     link.textContent = label
     return link
   })
+  sourceLinks.push(externalLink(...toxicitySource))
   $('#care-source').replaceChildren(document.createTextNode(`참고 자료 · ${guide.source}${season ? ' · 계절별 공통 기준' : ''} · `),
     ...sourceLinks.flatMap((link, index) => index ? [document.createTextNode(' · '), link] : [link]))
   const detail = $('#plant-detail')
@@ -204,7 +208,8 @@ function renderCatalog() {
     $('#count').scrollIntoView({ block: 'nearest' })
   })
   $('#catalog-list').replaceChildren(...view.map((plant) => {
-    const info = plant.group ?? ''
+    const level = beginnerInfo(plant, findRecommendation(plant)?.profile, today)
+    const info = [plant.group, `난이도 ${level.difficultyLabel}`, level.toxic === true ? '반려동물 주의' : ''].filter(Boolean).join(' · ')
     const { item, text } = row(plant.name, info, '관리 방법', () => openDetail(plant))
     const title = button(plant.name, () => openDetail(plant), '')
     title.className = 'plant-link'
@@ -567,6 +572,487 @@ function renderClimatePanel(plant) {
   $('#climate-sources').replaceChildren(...links.flatMap((link, index) => index ? [document.createTextNode(' · '), link] : [link]))
 }
 
+function externalLink(label, url) {
+  const link = document.createElement('a')
+  link.href = url
+  link.target = '_blank'
+  link.rel = 'noreferrer'
+  link.textContent = label
+  return link
+}
+
+function element(tag, text, className) {
+  const node = document.createElement(tag)
+  if (text != null) node.textContent = text
+  if (className) node.className = className
+  return node
+}
+
+function beginnerBadges(info) {
+  const badges = element('p', null, 'badges')
+  badges.append(element('span', `난이도 ${info.difficultyLabel}`, `badge level-${info.difficulty}`),
+    element('span', info.toxicLabel, `badge ${info.toxic === true ? 'warn' : info.toxic === false ? 'safe' : ''}`))
+  return badges
+}
+
+function renderBeginnerCard(container, plant, profile) {
+  const info = beginnerInfo(plant, profile, today)
+  const tip = element('p', null, 'key-tip')
+  tip.append(element('strong', '핵심 한 줄 팁 '), info.tip)
+  container.replaceChildren(beginnerBadges(info), tip, element('p', info.toxicNote, 'meta'),
+    ...(info.estimated ? [element('p', '난이도는 빛·습도·식물 유형 자료로 추정한 값이에요.', 'meta')] : []))
+  return info
+}
+
+function renderFirstMonth(plant) {
+  const card = $('#first-month-card')
+  const day = plantDay(plant.registeredDate, today)
+  card.hidden = day === null || day < 0 || day > 30
+  if (card.hidden) return
+  const done = plant.firstMonth ?? {}
+  $('#first-month-day').textContent = `${day + 1}일째`
+  const count = firstMonthSteps.filter(({ id }) => done[id]).length
+  $('#first-month-progress').textContent = `새 환경에 적응하는 첫 한 달 동안 할 일이에요. 완료 ${count}/${firstMonthSteps.length}`
+  $('#first-month-steps').replaceChildren(...firstMonthSteps.map((step) => {
+    const item = element('li', null, `first-month-step${day >= step.from && day <= step.to ? ' now' : ''}${done[step.id] ? ' done' : ''}`)
+    const label = element('label', null, 'care-checkbox')
+    const input = document.createElement('input')
+    input.type = 'checkbox'
+    input.id = `first-${step.id}`
+    input.checked = Boolean(done[step.id])
+    input.addEventListener('change', () => {
+      const next = { ...done }
+      if (input.checked) next[step.id] = today
+      else delete next[step.id]
+      try {
+        updateOwnedDetail({ ...plant, firstMonth: next }, input.checked ? `‘${step.title}’을 완료했습니다.` : `‘${step.title}’ 완료를 취소했습니다.`)
+        document.getElementById(input.id)?.focus()
+      } catch {
+        input.checked = !input.checked
+      }
+    })
+    label.append(input, step.title)
+    const when = day >= step.from && day <= step.to ? '지금 할 일' : day > step.to ? '지난 단계' : `${step.from + 1}일째부터`
+    item.append(label, element('span', `${step.from + 1}~${step.to + 1}일째 · ${when}`, 'meta'), element('p', step.text))
+    return item
+  }))
+}
+
+function renderWateringCheck(plant, profile) {
+  const method = soilMethod(waterNeed(plant, profile, today))
+  $('#watering-method-title').textContent = method.title
+  $('#watering-method').textContent = method.how
+  const state = plant.soilChecks?.[today]
+  const waterPlan = carePlans(plant)[0]
+  const due = waterPlan.enabled && nextCareDate(plant, waterPlan) && nextCareDate(plant, waterPlan) <= today
+  $('#soil-buttons').replaceChildren(...soilStates.map(([id, label]) => {
+    const choice = button(label, () => {
+      const checks = Object.fromEntries(Object.entries(plant.soilChecks ?? {}).filter(([date]) => date >= addDays(today, -60)))
+      checks[today] = id
+      try {
+        updateOwnedDetail({ ...plant, soilChecks: checks }, '오늘 흙 상태를 기록했습니다.')
+        $(`#soil-${id}`)?.focus()
+      } catch {
+        $('#watering-status').textContent = '흙 상태를 저장할 수 없습니다.'
+      }
+    }, '흙 상태')
+    choice.id = `soil-${id}`
+    choice.setAttribute('aria-pressed', String(state === id))
+    choice.setAttribute('aria-label', `흙이 ${label}`)
+    return choice
+  }))
+  const watered = routineDates(plant, 'water').includes(today)
+  let result = state ? method[state] : '흙을 확인한 뒤 상태를 골라 주세요.'
+  if (state === 'wet' && due) result += ' 오늘 물주기 예정이지만 미루는 것이 좋아요.'
+  if (state === 'dry' && watered) result = '오늘 물주기를 이미 기록했어요.'
+  $('#soil-result').textContent = result
+  $('#soil-result').className = `soil-result ${state ?? ''}`
+  const water = $('#soil-water')
+  water.hidden = state !== 'dry' || watered || !waterPlan.enabled
+  water.onclick = async () => {
+    if (!await confirmWatering(plant)) return
+    try {
+      updateOwnedDetail(setCompletion(plant, 'water', today, true), '물주기 완료를 기록했습니다.')
+      $('#soil-result').focus?.()
+    } catch {
+      $('#watering-status').textContent = '완료 기록을 저장할 수 없습니다.'
+    }
+  }
+  $('#watering-basics').replaceChildren(...wateringBasics.map((text) => element('li', text)))
+}
+
+function addDays(date, days) {
+  const value = new Date(`${date}T00:00:00Z`)
+  value.setUTCDate(value.getUTCDate() + days)
+  return value.toISOString().slice(0, 10)
+}
+
+let diagnosisSymptom = ''
+function renderDiagnosePlants() {
+  const select = $('#diagnose-plant')
+  const current = select.value
+  select.replaceChildren(new Option('선택 안 함', ''), ...saved.map((plant) => new Option(plant.nickname ? `${plant.nickname} · ${plant.name}` : plant.name, plant.id)))
+  select.value = saved.some(({ id }) => id === current) ? current : ''
+}
+
+function renderDiagnosis() {
+  $('#symptom-list').replaceChildren(...symptoms.map((symptom) => {
+    const choice = button(symptom.title, () => {
+      diagnosisSymptom = symptom.id
+      renderDiagnosis()
+      $(`#symptom-${symptom.id}`).focus()
+      $('#diagnose-result').scrollIntoView({ block: 'nearest' })
+    }, '증상')
+    choice.id = `symptom-${symptom.id}`
+    choice.setAttribute('aria-label', symptom.title)
+    choice.setAttribute('aria-pressed', String(diagnosisSymptom === symptom.id))
+    return choice
+  }))
+  const plant = saved.find(({ id }) => id === $('#diagnose-plant').value)
+  const result = diagnosisSymptom ? diagnose(diagnosisSymptom, plant, { profile: plant && findRecommendation(plant)?.profile, today }) : null
+  if (!result) {
+    $('#diagnose-result').replaceChildren(element('p', '증상을 하나 골라 주세요.', 'meta'))
+    return
+  }
+  const nodes = [element('h2', result.symptom.title)]
+  if (result.symptom.urgent) nodes.push(element('p', '빨리 조치할수록 살릴 가능성이 높아요. 다른 화분과 떨어뜨려 두세요.', 'due-text'))
+  if (plant && result.hints.length) {
+    const hints = element('ul', null, 'diagnose-hints')
+    hints.append(...result.hints.map((hint) => element('li', hint)))
+    nodes.push(element('h3', `‘${plant.nickname || plant.name}’ 기록으로 본 참고`), hints)
+  }
+  nodes.push(element('h3', '가능성이 높은 원인부터 확인하세요'))
+  const list = element('ol', null, 'diagnose-causes')
+  list.append(...result.causes.map((cause) => {
+    const item = element('li', null, 'routine-entry')
+    const check = element('p')
+    check.append(element('strong', '확인해 보세요 · '), cause.check)
+    const fix = element('p')
+    fix.append(element('strong', '이렇게 해 보세요 · '), cause.fix)
+    item.append(element('strong', cause.name, 'cause-name'), check, fix)
+    return item
+  }))
+  nodes.push(list)
+  if (plant) {
+    const actions = element('div', null, 'section-heading')
+    actions.append(button('오늘 상태 메모에 기록', () => {
+      const notes = { ...plant.conditionNotes }
+      const entry = `증상: ${result.symptom.title}`
+      notes[today] = notes[today]?.includes(entry) ? notes[today] : [notes[today], entry].filter(Boolean).join(' / ')
+      try {
+        persist(saved.map((item) => item.id === plant.id ? { ...item, conditionNotes: notes } : item), '상태 메모에 증상을 기록했습니다.')
+        $('#diagnose-status').textContent = '오늘 상태 메모에 기록했습니다.'
+      } catch {
+        $('#diagnose-status').textContent = '상태 메모를 저장할 수 없습니다.'
+      }
+    }, plant.nickname || plant.name), button('화분 상세로 이동', () => goToPlant(plant.id), plant.nickname || plant.name))
+    nodes.push(actions, element('p', '', 'meta'))
+    nodes.at(-1).id = 'diagnose-status'
+    nodes.at(-1).setAttribute('role', 'status')
+  }
+  nodes.push(element('p', '여러 원인이 겹칠 수 있어요. 한 번에 하나씩 바꾸고 1~2주 지켜보세요. 증상이 퍼지면 가까운 화원이나 농업기술센터에 사진을 보여 주세요.', 'meta'))
+  $('#diagnose-result').replaceChildren(...nodes)
+}
+$('#diagnose-plant').addEventListener('change', renderDiagnosis)
+
+const recommendChoices = { light: 'medium', care: 'weekly', pets: 'none', kind: 'any' }
+const recommendStep = 12
+let recommendShown = recommendStep
+function renderRecommend() {
+  for (const [key, options] of Object.entries(recommendQuestions)) {
+    const group = $(`#recommend-${key}`)
+    group.replaceChildren(...options.map(([value, label]) => {
+      const wrapper = element('label', null, 'choice')
+      const input = document.createElement('input')
+      input.type = 'radio'
+      input.name = `recommend-${key}`
+      input.value = value
+      input.checked = recommendChoices[key] === value
+      input.addEventListener('change', () => {
+        recommendChoices[key] = value
+        recommendShown = recommendStep
+        showRecommendations()
+      })
+      wrapper.append(input, label)
+      return wrapper
+    }))
+  }
+  showRecommendations()
+}
+
+function showRecommendations() {
+  const results = recommendPlants(indoorPlants, { ...recommendChoices, easyOnly: $('#recommend-easy').checked }, (plant) => plant, today)
+  const shown = results.slice(0, recommendShown)
+  $('#recommend-count').textContent = results.length ? `조건에 맞는 식물 ${results.length}개 · 잘 맞는 순서로 ${shown.length}개 표시` : '조건에 맞는 식물이 없어요. 빛이나 돌봄 조건을 바꿔 보세요.'
+  const more = $('#recommend-more')
+  more.hidden = shown.length >= results.length
+  more.textContent = `더 보기 (${results.length - shown.length}개 남음)`
+  $('#recommend-list').replaceChildren(...shown.map(({ plant, info, reasons }) => {
+    const item = element('li', null, 'recommend-item')
+    const title = button(plant.name, () => openDetail(plant), '')
+    title.className = 'plant-link recommend-name'
+    title.setAttribute('aria-label', `${plant.name} 관리 방법`)
+    const why = element('ul', null, 'reasons')
+    why.append(...reasons.map((reason) => element('li', reason)))
+    const tip = element('p', null, 'key-tip')
+    tip.append(element('strong', '핵심 팁 '), info.tip)
+    const actions = element('div', null, 'section-heading')
+    actions.append(button('내 식물에 추가', () => openEditor(plant), plant.name), button('관리 방법', () => openDetail(plant), plant.name))
+    item.append(title, beginnerBadges(info), why, tip, actions)
+    return item
+  }))
+  $('#recommend-source').replaceChildren(document.createTextNode('빛 조건 · 농사로 실내정원용 식물 자료 · 독성 · '), externalLink(...toxicitySource),
+    document.createTextNode(' · 독성 자료가 확인되지 않은 식물은 반려동물이 있을 때 추천에서 뺍니다.'))
+}
+$('#recommend-easy').addEventListener('change', () => {
+  recommendShown = recommendStep
+  showRecommendations()
+})
+$('#recommend-more').addEventListener('click', () => {
+  const first = recommendShown
+  recommendShown += recommendStep
+  showRecommendations()
+  $('#recommend-list').children[first]?.querySelector('button')?.focus()
+})
+
+const statusLabels = { now: '지금 할 때', ok: '괜찮아요', wait: '미루세요', later: '적기 아님', rest: '쉬는 시기' }
+function renderSeasonTasks(plant) {
+  $('#season-tasks').replaceChildren(...seasonalTasks(plant, today).map((task) => {
+    const item = element('li', null, 'routine-entry season-task')
+    const head = element('p')
+    head.append(element('strong', `${task.title} `), element('span', statusLabels[task.status], `badge ${task.status === 'now' ? 'warn' : task.status === 'ok' ? 'safe' : ''}`))
+    item.append(head, element('p', task.text), element('p', `마지막 ${task.title} · ${task.last ?? '기록 없음'}`, 'meta'))
+    if (['now', 'ok'].includes(task.status)) {
+      const done = routineDates(plant, task.id).includes(today)
+      const action = button(done ? '오늘 기록 취소' : task.id === 'repot' ? '오늘 분갈이했어요' : '오늘 비료 줬어요', () => {
+        try {
+          updateOwnedDetail(setCompletion(plant, task.id, today, !done), done ? `${task.title} 기록을 취소했습니다.` : `${task.title} 완료를 기록했습니다.`)
+          $(`#season-${task.id}`)?.focus()
+        } catch {
+          $('#watering-status').textContent = '기록을 저장할 수 없습니다.'
+        }
+      }, task.title)
+      action.id = `season-${task.id}`
+      item.append(action)
+    }
+    return item
+  }))
+}
+
+function renderDiary() {
+  const { streak, badges } = diaryBadges(saved, today)
+  $('#diary-streak').textContent = streak.current ? `🔥 ${streak.current}일 연속 기록 중` : '오늘 기록을 시작해 보세요'
+  const earned = badges.filter(({ earned }) => earned).length
+  $('#diary-summary').textContent = `${streak.today ? '오늘도 기록했어요. ' : '물주기, 흙 확인, 상태 메모 중 하나만 기록해도 연속 기록이 이어져요. '}최고 연속 ${streak.best}일 · 기록한 날 ${streak.total}일 · 배지 ${earned}/${badges.length}`
+  $('#badge-list').replaceChildren(...badges.map((badge) => {
+    const item = element('li', null, `badge-item${badge.earned ? ' earned' : ''}`)
+    item.append(element('span', badge.earned ? badge.icon : '🔒', 'badge-icon'), element('strong', badge.title), element('span', badge.text, 'meta'))
+    item.setAttribute('aria-label', `${badge.title} ${badge.earned ? '획득' : '아직 획득 전'} · ${badge.text}`)
+    return item
+  }))
+}
+
+function readStore(name, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(name) ?? 'null') ?? fallback
+  } catch {
+    return fallback
+  }
+}
+function writeStore(name, value) {
+  try {
+    localStorage.setItem(name, JSON.stringify(value))
+    return true
+  } catch {
+    return false
+  }
+}
+
+const vacationKey = 'plant-fit.vacation.v1'
+let trip = readStore(vacationKey, null)
+function renderVacationBanner() {
+  const banner = $('#vacation-banner')
+  const phase = tripPhase(trip, today)
+  const until = trip?.start ? Math.round((Date.parse(trip.start) - Date.parse(today)) / 86_400_000) : 0
+  banner.hidden = phase === 'none' || (phase === 'before' && until > 7)
+  banner.textContent = phase === 'before' ? `🧳 ${until}일 뒤 출발해요 · 떠나기 전 준비 목록 보기`
+    : phase === 'away' ? `🧳 휴가 중이에요 · ${trip.end}에 돌아오면 확인할 것 보기` : '🏠 돌아오셨네요 · 화분 확인 목록 보기'
+}
+
+function vacationChecks(title, items, group) {
+  const box = element('section', null, 'dashboard-card vacation-group')
+  box.append(element('h3', title))
+  for (const [id, text] of items) {
+    const label = element('label', null, 'care-checkbox')
+    const input = document.createElement('input')
+    input.type = 'checkbox'
+    input.id = `trip-${group}-${id}`
+    input.checked = Boolean(trip?.[group]?.[id])
+    input.addEventListener('change', () => {
+      trip = { ...trip, [group]: { ...trip?.[group], [id]: input.checked } }
+      writeStore(vacationKey, trip)
+    })
+    label.append(input, text)
+    box.append(label)
+  }
+  return box
+}
+
+function renderVacation() {
+  $('#vacation-start').value = trip?.start ?? ''
+  $('#vacation-end').value = trip?.end ?? ''
+  $('#vacation-start').min = today
+  const days = tripLength(trip)
+  const phase = tripPhase(trip, today)
+  renderVacationBanner()
+  if (!days) {
+    $('#vacation-status').textContent = '떠나는 날과 돌아오는 날을 넣고 저장하세요.'
+    $('#vacation-plan').replaceChildren()
+    return
+  }
+  $('#vacation-status').textContent = `${trip.start} ~ ${trip.end} · ${days}일 동안 집을 비워요. ${
+    { before: '떠나기 전 준비를 확인하세요.', away: '지금은 휴가 중이에요.', back: '돌아오셨네요. 아래 확인 목록을 살펴보세요.', none: '' }[phase]}`
+  const list = vacationChecklist(trip)
+  const perPlant = element('section', null, 'dashboard-card vacation-group')
+  perPlant.append(element('h3', `화분별 준비 (${days}일 기준)`))
+  if (!saved.length) perPlant.append(element('p', '등록한 화분이 없어요.', 'meta'))
+  const plantList = element('ul', null, 'rows')
+  plantList.append(...saved.map((plant) => {
+    const plan = vacationPlan(waterNeed(plant, findRecommendation(plant)?.profile, trip.start), days)
+    const item = element('li', null, 'routine-entry')
+    const head = element('p')
+    head.append(element('strong', `${plant.nickname || plant.name} `), element('span', { ok: '혼자 괜찮아요', prep: '준비 필요', help: '도움 필요' }[plan.level], `badge ${plan.level === 'help' ? 'warn' : plan.level === 'ok' ? 'safe' : 'level-2'}`))
+    item.append(head, element('p', plan.text))
+    return item
+  }))
+  perPlant.append(plantList)
+  const sections = [vacationChecks('떠나기 전 공통 준비', list.before, 'before'), perPlant, vacationChecks('돌아와서 확인할 것', list.after, 'after')]
+  if (phase === 'back' || phase === 'away') sections.unshift(sections.pop())
+  $('#vacation-plan').replaceChildren(...sections)
+}
+$('#vacation-save').addEventListener('click', () => {
+  const start = $('#vacation-start').value
+  const end = $('#vacation-end').value
+  if (!start || !end || end < start) {
+    $('#vacation-status').textContent = '돌아오는 날은 떠나는 날과 같거나 뒤여야 해요.'
+    return
+  }
+  trip = { start, end, before: trip?.start === start ? trip.before : {}, after: trip?.end === end ? trip.after : {} }
+  if (!writeStore(vacationKey, trip)) $('#message').textContent = '휴가 일정을 저장할 수 없습니다.'
+  renderVacation()
+})
+$('#vacation-clear').addEventListener('click', () => {
+  trip = null
+  try { localStorage.removeItem(vacationKey) } catch {}
+  renderVacation()
+  $('#vacation-status').textContent = '휴가 모드를 껐습니다.'
+})
+
+const buyingKey = 'plant-fit.buying.v1'
+let buyingChecks = readStore(buyingKey, {})
+function renderBuying() {
+  const total = buyingGuide.flatMap(([, items]) => items).length
+  const update = () => {
+    const count = Object.values(buyingChecks).filter(Boolean).length
+    $('#buying-result').textContent = count === total ? `${total}개 모두 확인했어요. 건강한 식물로 보여요!` : `${count}/${total} 확인 · 체크하지 못한 항목이 많으면 다른 화분도 살펴보세요.`
+    $('#buying-result').className = `soil-result ${count === total ? 'dry' : ''}`
+  }
+  $('#buying-checklist').replaceChildren(...buyingGuide.map(([title, items]) => {
+    const group = element('fieldset', null, 'buying-group')
+    group.append(element('legend', title))
+    for (const [id, text] of items) {
+      const label = element('label', null, 'care-checkbox')
+      const input = document.createElement('input')
+      input.type = 'checkbox'
+      input.id = `buy-${id}`
+      input.checked = Boolean(buyingChecks[id])
+      input.addEventListener('change', () => {
+        buyingChecks = { ...buyingChecks, [id]: input.checked }
+        writeStore(buyingKey, buyingChecks)
+        update()
+      })
+      label.append(input, text)
+      group.append(label)
+    }
+    return group
+  }))
+  $('#buying-tips').replaceChildren(...buyingTips.map((tip) => element('li', tip)))
+  update()
+}
+$('#buying-reset').addEventListener('click', () => {
+  buyingChecks = {}
+  writeStore(buyingKey, buyingChecks)
+  renderBuying()
+})
+
+const labelKey = 'plant-fit.site-url.v1'
+let labelOnly = null
+let labelSelection = null
+function defaultSiteUrl() {
+  const local = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname)
+  return /^https?:$/.test(location.protocol) && !local ? `${location.origin}${location.pathname}` : ''
+}
+function renderLabels() {
+  const base = $('#label-base')
+  if (document.activeElement !== base) base.value = readStore(labelKey, '') || defaultSiteUrl()
+  if (labelOnly) {
+    labelSelection = new Set([labelOnly])
+    labelOnly = null
+  }
+  if (!labelSelection) labelSelection = new Set(saved.map(({ id }) => id))
+  const valid = Boolean(plantUrl(base.value.trim(), 'x'))
+  $('#label-base-note').textContent = valid
+    ? 'QR은 이 주소의 화분 상세로 연결돼요. 지금은 기록이 브라우저마다 따로 저장되므로, 휴대폰에서도 같은 화분이 보이려면 서버 저장이 함께 준비되어야 해요.'
+    : '사이트를 도메인에 올린 뒤 그 주소를 넣으면 QR이 만들어져요. 지금처럼 이 컴퓨터에서 파일이나 실행 파일로 열면 휴대폰이 접속할 수 없어서, 주소 없이 이름과 관리 팁만 인쇄돼요.'
+  $('#label-plants').replaceChildren(...(saved.length ? saved.map((plant) => {
+    const wrapper = element('label', null, 'choice')
+    const input = document.createElement('input')
+    input.type = 'checkbox'
+    input.checked = labelSelection.has(plant.id)
+    input.addEventListener('change', () => {
+      if (input.checked) labelSelection.add(plant.id)
+      else labelSelection.delete(plant.id)
+      renderLabelSheet()
+    })
+    wrapper.append(input, plant.nickname || plant.name)
+    return wrapper
+  }) : [element('p', '등록한 화분이 없어요.', 'meta')]))
+  renderLabelSheet()
+}
+function renderLabelSheet() {
+  const base = $('#label-base').value.trim()
+  const chosen = saved.filter(({ id }) => labelSelection?.has(id))
+  $('#label-print').disabled = !chosen.length
+  $('#label-sheet').replaceChildren(...chosen.map((plant) => {
+    const profile = findRecommendation(plant)?.profile
+    const info = beginnerInfo(plant, profile, today)
+    const label = element('article', null, 'plant-label')
+    const text = element('div', null, 'label-text')
+    text.append(element('strong', plant.nickname || plant.name, 'label-name'))
+    if (plant.nickname) text.append(element('span', plant.name, 'meta'))
+    text.append(element('span', `난이도 ${info.difficultyLabel} · ${soilMethod(waterNeed(plant, profile, today)).title}`, 'label-meta'), element('span', info.tip, 'label-tip'))
+    const code = element('div', null, 'label-qr')
+    const url = plantUrl(base, plant.id)
+    if (url && globalThis.qrcode) {
+      const qr = globalThis.qrcode(0, 'M')
+      qr.addData(url)
+      qr.make()
+      code.innerHTML = qr.createSvgTag({ cellSize: 3, margin: 1, scalable: true })
+      code.querySelector('svg')?.setAttribute('aria-label', `${plant.nickname || plant.name} 화분 상세 QR`)
+      code.dataset.url = url
+    } else {
+      code.append(element('span', 'QR\n사이트 주소 필요', 'meta'))
+    }
+    label.append(text, code)
+    return label
+  }))
+}
+$('#label-base').addEventListener('input', () => {
+  writeStore(labelKey, $('#label-base').value.trim())
+  renderLabels()
+})
+$('#label-print').addEventListener('click', () => window.print())
+
 function openOwnedDetail(plant) {
   const dialog = $('#owned-detail')
   const opening = !dialog.open
@@ -576,6 +1062,19 @@ function openOwnedDetail(plant) {
   const currentSeason = seasonForDate(today)
   const plans = carePlans(plant)
   $('#owned-detail-title').textContent = plant.nickname || plant.name
+  renderBeginnerCard($('#beginner-summary'), plant, recommend?.profile)
+  $('#open-diagnose').onclick = () => {
+    renderDiagnosePlants()
+    $('#diagnose-plant').value = plant.id
+    location.hash = '#diagnose'
+  }
+  renderFirstMonth(plant)
+  renderWateringCheck(plant, recommend?.profile)
+  renderSeasonTasks(plant)
+  $('#open-label').onclick = () => {
+    labelOnly = plant.id
+    location.hash = '#labels'
+  }
   $('#owned-detail-meta').textContent = [plant.nickname && plant.name, labelForPlace(plant.actualPlace)].filter(Boolean).join(' · ')
   const items = {
     '최근 물주기': wateringAge(plant.lastWateredDate),
@@ -755,6 +1254,11 @@ function renderSaved() {
       deadline.textContent = `${due ? '! ' : ''}${title}${check ? ' 필요 여부 확인' : ''} · ${remaining(date)}`
       text.append(deadline)
     }
+    const listed = new Set(dueRoutines(plant).filter(({ date }) => date <= today).map(({ id }) => id))
+    for (const task of seasonalTasks(plant, today)) {
+      if (task.status !== 'now' || listed.has(task.id)) continue
+      text.append(element('span', `! ${task.title} 시기 · 상세에서 확인`, 'care-deadline due-text'))
+    }
     if (selectedDate <= today) {
       const label = document.createElement('label')
       label.className = 'care-checkbox'
@@ -800,6 +1304,8 @@ function persist(next, message) {
   saved = next
   renderCalendar()
   renderSaved()
+  renderDiagnosePlants()
+  renderDiary()
   $('#message').textContent = message
 }
 
@@ -1170,6 +1676,8 @@ function refreshToday() {
   today = current
   renderCalendar()
   renderSaved()
+  renderDiary()
+  renderVacationBanner()
   if ($('#owned-detail').open) {
     const plant = saved.find((entry) => entry.id === detailPlantId)
     if (plant) openOwnedDetail(plant)
@@ -1184,7 +1692,7 @@ for (const selector of ['#source', '#category', '#season', '#search']) {
   })
 }
 
-const pages = { collection: '내 식물', library: '식물 도감', spreadsheet: '엑셀 양식', account: '계정' }
+const pages = { collection: '내 식물', library: '식물 도감', recommend: '식물 추천', diagnose: '증상 진단', buying: '구매 가이드', vacation: '휴가 모드', labels: 'QR 라벨', spreadsheet: '엑셀 양식', account: '계정' }
 function showAccount(mode, focus = false) {
   $('#login-preview').hidden = mode !== 'login'
   $('#signup-preview').hidden = mode !== 'signup'
@@ -1208,17 +1716,26 @@ function showPage() {
   for (const id of Object.keys(pages)) {
     $(`#${id}`).hidden = id !== active || (id === 'collection' && Boolean(plant))
     const link = id === 'account' ? $('#account-link') : $(`nav a[href="#${id}"]`)
-    if (id === active) link.setAttribute('aria-current', 'page')
-    else link.removeAttribute('aria-current')
+    if (id === active) link?.setAttribute('aria-current', 'page')
+    else link?.removeAttribute('aria-current')
   }
   $('#page-title').textContent = pages[active]
   document.title = `PLANT FIT · ${plant ? plant.nickname || plant.name : pages[active]}`
   if (plant && !dashboard.open) openOwnedDetail(plant)
+  if (active === 'diagnose') renderDiagnosis()
+  if (active === 'vacation') renderVacation()
+  if (active === 'buying') renderBuying()
+  if (active === 'labels') renderLabels()
+  if (page.startsWith('plant/') && !plant) $('#message').textContent = '이 브라우저에 저장된 화분 중에서 찾을 수 없습니다. 화분 기록은 브라우저마다 따로 저장됩니다.'
   window.scrollTo(0, 0)
 }
 window.addEventListener('hashchange', showPage)
 renderCatalog()
 renderCalendar()
 renderSaved()
+renderDiagnosePlants()
+renderRecommend()
+renderDiary()
+renderVacationBanner()
 if (uploaded.length) updateImportStatus()
 showPage()

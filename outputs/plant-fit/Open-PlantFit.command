@@ -11,7 +11,7 @@ my %types = (
     'plant-fit-template.xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     'JSZip-LICENSE.markdown' => 'text/plain; charset=utf-8',
     map { $_ => 'text/javascript; charset=utf-8' } qw(
-        app.js care.js catalog.js plant-climate.js indoor-reference.js backup.js growth.js jszip.min.js original-data.js photos.js workbook.js
+        app.js care.js beginner.js extras.js qrcode.js catalog.js plant-climate.js indoor-reference.js backup.js growth.js jszip.min.js original-data.js photos.js workbook.js
     )
 );
 my $port = $ENV{PLANT_FIT_PORT} // 4187;

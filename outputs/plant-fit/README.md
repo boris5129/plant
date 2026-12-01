@@ -10,6 +10,16 @@ Windows에서 `PlantFit.exe`를 더블클릭하면 기본 브라우저에서 `ht
 
 - **내 식물**이 시작 화면입니다. 직접 추가하거나 도감에서 찾을 수 있으며 목록은 한 페이지에 8개씩 표시됩니다.
 - **식물 도감**에서 실내 반려식물(농사로 실내정원용 식물 기준), 초기 예시 20종, 추가 국내 재배 식물 100종, 첨부 관리표 43개를 각각 찾아볼 수 있습니다. 이름·학명 검색과 식물 종류 필터를 지원하며, 계절을 고르면 해당 계절의 실내 점검 안내를 볼 수 있습니다. 실내 반려식물은 빛, 겨울 최저온도, 공중 습도, 계절별 물주기를 함께 보여 줍니다.
+- **식물 추천**에서 자리의 밝기, 돌볼 수 있는 빈도, 반려동물 여부, 원하는 종류(잎·꽃·다육)를 고르면 실내식물 전체에서 잘 맞는 순서로 추천합니다. 12개씩 보여 주며 더 보기로 이어서 볼 수 있습니다. 반려동물이 있으면 ASPCA 목록에서 독성이 없다고 확인된 식물만 보여 줍니다. 추천 카드에서 바로 내 식물에 추가할 수 있습니다.
+- **증상 진단**에서 "잎이 노래져요" 같은 증상을 고르면 가능성 높은 원인부터 확인 방법과 해결법을 보여 줍니다. 내 화분을 고르면 물주기 기록, 오늘 흙 상태, 들여온 날짜, 계절을 참고해 원인 순서를 조정하고, 결과를 오늘 상태 메모에 기록할 수 있습니다.
+- 도감과 화분 상세에 **난이도(쉬움·보통·어려움)**, **핵심 한 줄 팁**, **개·고양이 독성 여부**를 표시합니다. 자료로 확인한 식물 외에는 빛·습도·식물 유형으로 난이도를 추정하고 그렇다고 표시합니다.
+- 화분 **관리** 탭 맨 위의 **물 주기 전 흙 확인**은 식물과 계절에 맞는 확인법(손가락 1cm·2cm, 나무젓가락)을 알려 주고, 흙 상태를 고르면 지금 물을 줄지 기다릴지 안내합니다. 말라 있으면 바로 물주기를 기록할 수 있습니다.
+- 등록한 지 30일 이내인 화분에는 **첫 30일 가이드**가 나타납니다. 자리 정하기, 벌레 확인, 적응 몸살, 분갈이 미루기 같은 단계를 날짜에 맞춰 강조하고 완료를 체크할 수 있습니다.
+- 화분 상세의 **분갈이·비료 시기**는 식물 유형과 현재 달, 마지막 분갈이·비료 기록을 보고 지금 할 때인지, 쉬는 시기인지 알려 줍니다. 할 때가 되면 내 식물 목록에도 표시됩니다.
+- **휴가 모드**에서 떠나는 날과 돌아오는 날을 저장하면 화분마다 혼자 괜찮은지, 준비가 필요한지, 물을 줄 사람이 필요한지 알려 주고, 떠나기 전 준비와 돌아와서 확인할 것을 체크할 수 있습니다. 출발 7일 전부터 내 식물 화면에 알림이 나타납니다.
+- 내 식물 화면의 **식물 일기**는 물주기, 흙 확인, 메모 등 무엇이든 기록한 날을 이어서 연속 기록 일수를 보여 주고, 첫 물주기·7일 연속·첫 새잎 같은 칭찬 배지를 모읍니다.
+- **구매 가이드**는 매장에서 건강한 식물을 고르는 체크리스트(잎, 벌레, 줄기·뿌리, 흙·화분)와 고르기 전 팁을 보여 줍니다.
+- **QR 라벨 인쇄**에서 화분 이름, 난이도, 물 확인법, 핵심 팁이 들어간 라벨을 인쇄합니다. 사이트 주소를 넣으면 그 화분 상세로 바로 가는 QR이 함께 인쇄됩니다. 지금처럼 파일이나 실행 파일로 열면 휴대폰이 접속할 수 없으므로 도메인에 올린 뒤 사용하세요. 기록이 브라우저마다 따로 저장되므로 휴대폰에서 같은 화분을 보려면 서버 저장도 필요합니다. QR 생성에는 MIT 라이선스의 `qrcode.js`(Kazuhiko Arase)를 사용합니다.
 - 오른쪽 위 **로그인**은 계정 화면 미리보기입니다. 실제 계정 등록과 로그인은 웹 버전에서 제공할 예정입니다.
 - **식물 추가**에서 이름, 학명, 화분 별명, 실제 위치, 계절별 성장, 관리 코드 및 추천 장소를 입력합니다. 같은 종류의 화분도 여러 개 등록할 수 있습니다.
 - **내 식물**에서 등록한 화분을 수정하거나 삭제합니다.
@@ -35,9 +45,9 @@ Windows에서는 `Open-PlantFit.cmd`를 더블클릭하면 로컬 서버를 시�
 
 ```powershell
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-& $compiler /nologo /target:exe /optimize+ /out:PlantFit.exe /resource:index.html /resource:app.js /resource:catalog.js /resource:plant-climate.js /resource:indoor-reference.js /resource:backup.js /resource:original-data.js /resource:style.css /resource:plant-fit-template.xlsx /resource:workbook.js /resource:photos.js /resource:growth.js /resource:care.js /resource:jszip.min.js /resource:JSZip-LICENSE.markdown Launcher.cs
+& $compiler /nologo /target:exe /optimize+ /out:PlantFit.exe /resource:index.html /resource:app.js /resource:catalog.js /resource:plant-climate.js /resource:indoor-reference.js /resource:backup.js /resource:original-data.js /resource:style.css /resource:plant-fit-template.xlsx /resource:workbook.js /resource:photos.js /resource:growth.js /resource:care.js /resource:beginner.js /resource:extras.js /resource:qrcode.js /resource:jszip.min.js /resource:JSZip-LICENSE.markdown Launcher.cs
 ```
 
-서버는 `plant-climate.js`, `indoor-reference.js`, `backup.js`도 제공해야 합니다. `PlantFit.exe`를 다시 빌드할 때 이 파일들을 리소스에 포함하세요.
+서버는 `plant-climate.js`, `indoor-reference.js`, `backup.js`, `beginner.js`, `extras.js`, `qrcode.js`도 제공해야 합니다. `PlantFit.exe`를 다시 빌드할 때 이 파일들을 리소스에 포함하세요.
 
 현재 버전은 사진과 기록을 브라우저에 저장합니다. 계정과 서버 DB, 백업 파일에서 복원, 기상 연동과 연간 성장 분석은 후속 단계입니다.
