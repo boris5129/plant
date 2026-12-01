@@ -2,6 +2,7 @@ import data from './original-data.js'
 import { corePlants, plants, indoorPlants, types, originalGroup, seasonalCare, seasons, careFor, recommendationFor, seasonalPlacementFor, lightExamples } from './catalog.js'
 import { extraPlants, climateFor, climateSource } from './plant-climate.js'
 import { readPlantWorkbook } from './workbook.js'
+import { buildBackupWorkbook } from './backup.js'
 import { readPhoto, savePhoto, deletePhoto } from './photos.js'
 import { growthPhotoId, metric, showDashboardTrend, showGrowth } from './growth.js'
 import { basicCare, carePlans, datesFor as routineDates, nextCareDate, setCompletion } from './care.js'
@@ -1076,6 +1077,36 @@ $('#remove-photo').addEventListener('click', async () => {
     $('#photo-file').disabled = false
   }
 })
+$('#export-backup').addEventListener('click', async (event) => {
+  const button = event.currentTarget
+  const status = $('#backup-status')
+  if (!globalThis.JSZip) {
+    status.textContent = '엑셀 기능을 불러오지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.'
+    return
+  }
+  button.disabled = true
+  status.textContent = '백업 파일을 만드는 중입니다.'
+  try {
+    const zip = await buildBackupWorkbook(globalThis.JSZip, saved, uploaded, { labelForPlace })
+    const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = `PLANT-FIT-백업-${seoulDate.format(new Date())}.xlsx`
+    document.body.append(link)
+    link.hidden = true
+    link.click()
+    setTimeout(() => {
+      link.remove()
+      URL.revokeObjectURL(link.href)
+    }, 1000)
+    status.textContent = `식물 ${saved.length}개의 기록을 엑셀로 내보냈습니다.`
+  } catch {
+    status.textContent = '백업 파일을 만들지 못했습니다.'
+  } finally {
+    button.disabled = false
+  }
+})
+
 $('#import-workbook').addEventListener('click', async (event) => {
   const fileInput = $('#workbook-file')
   const file = fileInput.files[0]

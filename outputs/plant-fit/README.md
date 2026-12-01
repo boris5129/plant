@@ -18,6 +18,7 @@ Windows에서 `PlantFit.exe`를 더블클릭하면 기본 브라우저에서 `ht
 - **관리 → 항목·주기 설정**에서 화분별 기본 관리 10개와 사용자 지정 항목을 켜고, 간격을 일 단위로 지정합니다. 작업 완료나 필요 여부 확인을 기록하면 다음 예정일을 계산합니다. 확인 후 생략은 실제 완료 이력에 포함하지 않습니다. 알림은 앱 목록과 달력에 표시됩니다.
 - 최초 관리 일정은 식물 등록일부터 계산합니다. 물주기 완료는 확인 버튼을 눌러 저장합니다. 사용자 지정 항목을 삭제해도 과거 완료 기록은 유지됩니다. 화분 상세는 별도 주소로 열리며 왼쪽 **내 식물**로 돌아갈 수 있습니다.
 - **엑셀 양식**에서 빈 식물 입력표, 원본 장소 A~E와 작성 안내가 들어 있는 통합 문서를 받습니다.
+- **엑셀 양식 → 데이터 백업**에서 내 식물, 관리 완료 기록, 성장 기록을 엑셀 파일 하나로 내려받습니다. 마지막 시트에는 나중에 복원할 수 있도록 원본 데이터가 들어 있습니다. 사진 파일은 포함되지 않습니다.
 - 채운 양식을 올리면 식물 추가의 이름 선택 목록에 반영되고, 선택한 행의 관리 코드가 기본값으로 입력됩니다. 학명은 비워 두거나 열을 삭제할 수 있습니다. 다시 올리면 가져온 선택 목록이 갱신됩니다. 이미 등록한 화분은 유지됩니다.
 - 화분 상세 대시보드에는 현재 상태, 관리, 성장, 관리조건, 계절·환경 탭이 있습니다. 계절·환경 탭에서 봄·여름·가을·겨울 기본 관리, 냉해 참고 온도, 토양 건조 민감도, 건조한 공기 민감도를 확인합니다. 온도·습도·흙 상태를 입력하면 보호 장소나 물주기 조치를 제안하고 입력값을 브라우저에 저장합니다.
 - 현재 최저기온과 습도는 직접 입력합니다. 실시간 날씨 연동은 아직 없습니다. 온실 이동은 저온 또는 습도 조절이 필요한 때에만 안내하며, 흙이 말랐다는 이유만으로 온실 이동을 권하지 않습니다. 온실도 실제 야간 온도와 습도를 확인해야 합니다.
@@ -34,9 +35,9 @@ Windows에서는 `Open-PlantFit.cmd`를 더블클릭하면 로컬 서버를 시�
 
 ```powershell
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-& $compiler /nologo /target:exe /optimize+ /out:PlantFit.exe /resource:index.html /resource:app.js /resource:catalog.js /resource:plant-climate.js /resource:indoor-reference.js /resource:original-data.js /resource:style.css /resource:plant-fit-template.xlsx /resource:workbook.js /resource:photos.js /resource:growth.js /resource:care.js /resource:jszip.min.js /resource:JSZip-LICENSE.markdown Launcher.cs
+& $compiler /nologo /target:exe /optimize+ /out:PlantFit.exe /resource:index.html /resource:app.js /resource:catalog.js /resource:plant-climate.js /resource:indoor-reference.js /resource:backup.js /resource:original-data.js /resource:style.css /resource:plant-fit-template.xlsx /resource:workbook.js /resource:photos.js /resource:growth.js /resource:care.js /resource:jszip.min.js /resource:JSZip-LICENSE.markdown Launcher.cs
 ```
 
-서버는 `plant-climate.js`와 `indoor-reference.js`도 제공해야 합니다. `PlantFit.exe`를 다시 빌드할 때 두 파일을 리소스에 포함하세요.
+서버는 `plant-climate.js`, `indoor-reference.js`, `backup.js`도 제공해야 합니다. `PlantFit.exe`를 다시 빌드할 때 이 파일들을 리소스에 포함하세요.
 
-현재 버전은 사진과 기록을 브라우저에 저장합니다. 계정과 서버 DB, 저장 데이터 내보내기, 기상 연동과 연간 성장 분석은 후속 단계입니다.
+현재 버전은 사진과 기록을 브라우저에 저장합니다. 계정과 서버 DB, 백업 파일에서 복원, 기상 연동과 연간 성장 분석은 후속 단계입니다.

@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { corePlants as plants, plants as allPlants, indoorPlants, careFor, recommendationFor } from './catalog.js'
 import source from './original-data.js'
 import { carePlans, datesFor, nextCareDate } from './care.js'
+import { backupSheets, buildBackupWorkbook } from './backup.js'
 
 assert.equal(plants.length, 20)
 assert.equal(new Set(plants.map((plant) => plant.id)).size, 20)
@@ -24,6 +25,21 @@ const legacy = { registeredDate: '2026-11-24', wateringInterval: 3, lastWateredD
   checkedTasks: { '2026-11:repot': '2026-11-26' }, repotInterval: 20 }
 assert.equal(nextCareDate(legacy, carePlans(legacy).find(({ id }) => id === 'water')), '2026-11-28')
 assert.deepEqual(datesFor(legacy, 'repot'), ['2026-11-26'])
+const backupPlant = { id: 'b1', name: '몬스테라', nickname: '거실 <몬>', registeredDate: '2026-11-01', actualPlace: 'C',
+  wateringInterval: 7, routineHistory: { water: ['2026-11-03', '2026-11-10'], feed: ['2026-11-05'] }, careReviews: { leaves: ['2026-11-06'] },
+  growthEntries: [{ id: 'g1', date: '2026-11-15', height: '42', leaves: '9', note: '새잎', photo: true }] }
+const [backupPlants, backupCare, backupGrowth, backupRaw] = backupSheets([backupPlant], [], { labelForPlace: (code) => code === 'C' ? '창가' : code }).map(([, rows]) => rows)
+assert.deepEqual(backupPlants[1].slice(0, 8), [1, '몬스테라', '거실 <몬>', undefined, '2026-11-01', '창가', '2026-11-10', 7])
+assert.deepEqual(backupCare.slice(1).map(([, , label, date, kind]) => `${date} ${label} ${kind}`),
+  ['2026-11-03 물주기 완료', '2026-11-05 영양제·비료 완료', '2026-11-06 잎 상태 확인 확인 후 생략', '2026-11-10 물주기 완료', '2026-11-15 성장 사진 완료'])
+assert.deepEqual(backupGrowth[1].slice(2, 8), ['2026-11-15', 42, 9, undefined, '새잎', '있음(앱에 저장)'])
+assert.equal(JSON.parse(backupRaw.slice(1).map(([value]) => value).join('')).plants[0].nickname, '거실 <몬>')
+{
+  const JSZip = createRequire(import.meta.url)('./jszip.min.js')
+  const zip = await JSZip.loadAsync(await (await buildBackupWorkbook(JSZip, [backupPlant], [])).generateAsync({ type: 'nodebuffer' }))
+  assert.match(await zip.file('xl/workbook.xml').async('string'), /내 식물.*관리 기록.*성장 기록.*백업 원본/)
+  assert.match(await zip.file('xl/worksheets/sheet1.xml').async('string'), /거실 &lt;몬&gt;/)
+}
 const standalone = process.env.PLANT_FIT_HTML
 const url = standalone ? pathToFileURL(path.resolve(standalone)).href : `http://127.0.0.1:${process.env.PLANT_FIT_PORT ?? 4187}/`
 if (!standalone) {
@@ -259,6 +275,18 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
     const [download] = await Promise.all([page.waitForEvent('download'), page.locator('a[download]').click()])
     assert.equal(await download.failure(), null)
     assert.deepEqual(await readFile(await download.path()), await readFile(new URL('./plant-fit-template.xlsx', import.meta.url)))
+    await page.evaluate((plant) => localStorage.setItem('plant-fit.plants.v1', JSON.stringify([plant])), backupPlant)
+    await page.reload()
+    await page.locator('#export-backup').waitFor({ state: 'visible' })
+    const [backup] = await Promise.all([page.waitForEvent('download'), page.locator('#export-backup').click()])
+    {
+      const JSZip = createRequire(import.meta.url)('./jszip.min.js')
+      const zip = await JSZip.loadAsync(await readFile(await backup.path()))
+      assert.match(await zip.file('xl/worksheets/sheet3.xml').async('string'), /새잎/)
+    }
+    assert.match(await page.locator('#backup-status').innerText(), /식물 1개/)
+    await page.evaluate(() => localStorage.removeItem('plant-fit.plants.v1'))
+    await page.reload()
     if (process.env.PLANT_FIT_ORIGINAL_WORKBOOK) {
       await page.locator('#workbook-file').setInputFiles(process.env.PLANT_FIT_ORIGINAL_WORKBOOK)
       await page.locator('#import-workbook').click()
