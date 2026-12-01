@@ -6,6 +6,7 @@
   <title>PLANT FIT · 식물 관리</title>
   <link rel="stylesheet" href="./style.css">
   <script defer src="./jszip.min.js"></script>
+  <script defer src="./qrcode.js"></script>
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -16,6 +17,8 @@
       <a href="#library">식물 도감</a>
       <a href="#recommend">식물 추천</a>
       <a href="#diagnose">증상 진단</a>
+      <a href="#buying">구매 가이드</a>
+      <a href="#vacation">휴가 모드</a>
       <a href="#spreadsheet">엑셀 양식</a>
     </nav>
     <div id="quick-plants" class="quick-plants" aria-label="최근 등록한 화분"></div>
@@ -50,8 +53,15 @@
       <div class="section-heading">
         <button id="create" type="button">식물 추가</button>
         <a class="button secondary" href="#library">도감에서 찾기</a>
+        <a class="button secondary" href="#labels">QR 라벨 인쇄</a>
       </div>
       <p>추가한 화분은 이 브라우저에 저장됩니다.</p>
+      <a id="vacation-banner" class="vacation-banner" href="#vacation" hidden></a>
+      <section id="diary" class="diary" aria-labelledby="diary-title">
+        <div class="dialog-header"><h2 id="diary-title">식물 일기</h2><span id="diary-streak" class="badge"></span></div>
+        <p id="diary-summary" class="meta"></p>
+        <ul id="badge-list" class="badge-list"></ul>
+      </section>
       <section class="care-calendar" aria-labelledby="calendar-title">
         <div class="dialog-header">
           <h2 id="calendar-title">관리 달력</h2>
@@ -92,6 +102,38 @@
       <label>내 화분 (선택하면 기록을 함께 참고해요)<select id="diagnose-plant"></select></label>
       <fieldset class="symptom-picker"><legend>어떤 증상이 보이나요?</legend><div id="symptom-list" class="choice-group"></div></fieldset>
       <div id="diagnose-result" aria-live="polite"></div>
+    </section>
+    <section id="buying" class="panel" hidden>
+      <p>매장에서 식물을 고를 때 하나씩 확인해 보세요. 모두 체크되면 건강한 식물일 가능성이 높아요.</p>
+      <div id="buying-checklist" class="buying-checklist"></div>
+      <p id="buying-result" class="soil-result" role="status"></p>
+      <button id="buying-reset" class="secondary" type="button">체크 초기화</button>
+      <h2 class="section-title">고르기 전에 알아 두면 좋아요</h2>
+      <ul id="buying-tips" class="tip-list"></ul>
+      <div class="section-heading"><a class="button" href="#recommend">우리 집에 맞는 식물 추천 보기</a></div>
+    </section>
+    <section id="vacation" class="panel" hidden>
+      <p>집을 비우는 날짜를 넣으면 화분마다 떠나기 전 준비와 돌아와서 확인할 것을 알려 드려요.</p>
+      <div class="vacation-dates">
+        <label>떠나는 날<input id="vacation-start" type="date"></label>
+        <label>돌아오는 날<input id="vacation-end" type="date"></label>
+      </div>
+      <div class="section-heading">
+        <button id="vacation-save" type="button">휴가 일정 저장</button>
+        <button id="vacation-clear" class="secondary" type="button">휴가 모드 끄기</button>
+      </div>
+      <p id="vacation-status" class="soil-result" role="status"></p>
+      <div id="vacation-plan"></div>
+    </section>
+    <section id="labels" class="panel" hidden>
+      <p>화분에 붙일 라벨을 인쇄합니다. 휴대폰으로 QR을 찍으면 그 화분 상세 화면이 열립니다.</p>
+      <div class="care-settings">
+        <label>사이트 주소<input id="label-base" type="url" placeholder="예: https://plantfit.kr/"></label>
+        <p id="label-base-note" class="meta"></p>
+      </div>
+      <fieldset class="symptom-picker"><legend>인쇄할 화분</legend><div id="label-plants" class="choice-group"></div></fieldset>
+      <div class="section-heading"><button id="label-print" type="button">라벨 인쇄</button></div>
+      <div id="label-sheet" class="label-sheet"></div>
     </section>
     <section id="spreadsheet" class="panel" hidden>
       <p>원본 관리표의 계절별 코드, 통풍 중요도, 추천 장소 A~E를 반영한 빈 입력 양식입니다.</p>
@@ -181,7 +223,11 @@
           <section class="dashboard-card" aria-labelledby="beginner-title">
             <h3 id="beginner-title">초보 가이드</h3>
             <div id="beginner-summary" class="beginner-card"></div>
-            <button id="open-diagnose" class="secondary" type="button">증상 진단하기</button>
+            <div class="section-heading"><button id="open-diagnose" class="secondary" type="button">증상 진단하기</button><button id="open-label" class="secondary" type="button">QR 라벨 만들기</button></div>
+          </section>
+          <section class="dashboard-card" aria-labelledby="season-tasks-title">
+            <h3 id="season-tasks-title">분갈이·비료 시기</h3>
+            <ul id="season-tasks" class="rows"></ul>
           </section>
           <section class="dashboard-card due-card">
             <h3>다음 할 일</h3>

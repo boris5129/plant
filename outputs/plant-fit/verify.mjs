@@ -8,6 +8,7 @@ import { corePlants as plants, plants as allPlants, indoorPlants, careFor, recom
 import source from './original-data.js'
 import { carePlans, datesFor, nextCareDate } from './care.js'
 import { backupSheets, buildBackupWorkbook } from './backup.js'
+import { seasonalTasks, tripPhase, vacationPlan, badges, streaks, plantUrl, buyingGuide } from './extras.js'
 import { beginnerInfo, diagnose, recommendPlants, symptoms, waterNeed, firstMonthSteps } from './beginner.js'
 
 assert.equal(plants.length, 20)
@@ -62,6 +63,26 @@ assert.equal(JSON.parse(backupRaw.slice(1).map(([value]) => value).join('')).pla
   assert.equal(diagnose('droop', thirsty, { today: '2026-12-01' }).causes[0].id, 'underwater')
   assert(symptoms.length >= 10 && symptoms.every(({ causes }) => causes.every(({ check, fix }) => check && fix)))
   assert.equal(firstMonthSteps.at(-1).to, 30)
+}
+{
+  const old = { name: '몬스테라', scientific: 'Monstera deliciosa', registeredDate: '2025-01-10', routineHistory: { repot: ['2025-03-01'], feed: ['2026-05-01'] } }
+  const [repotNow, feedNow] = seasonalTasks(old, '2026-05-20')
+  assert.equal(repotNow.status, 'now')
+  assert.equal(feedNow.status, 'ok')
+  assert.equal(seasonalTasks(old, '2026-12-01')[1].status, 'rest')
+  assert.equal(seasonalTasks({ ...old, registeredDate: '2026-05-10', routineHistory: {} }, '2026-05-20')[0].status, 'wait')
+  assert.equal(tripPhase({ start: '2026-12-05', end: '2026-12-10' }, '2026-12-01'), 'before')
+  assert.equal(tripPhase({ start: '2026-12-05', end: '2026-12-10' }, '2026-12-07'), 'away')
+  assert.equal(tripPhase({ start: '2026-12-05', end: '2026-12-10' }, '2026-12-12'), 'back')
+  assert.equal(vacationPlan('low', 14).level, 'ok')
+  assert.equal(vacationPlan('high', 14).level, 'help')
+  assert.deepEqual(streaks(['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-05'], '2026-12-05'), { current: 1, best: 4, today: true, total: 5 })
+  const earned = badges([{ ...old, routineHistory: { water: ['2026-11-30', '2026-12-01'] }, growthEntries: [{ date: '2026-11-01', leaves: 4 }, { date: '2026-11-20', leaves: 5 }] }], '2026-12-01')
+    .badges.filter(({ earned }) => earned).map(({ id }) => id)
+  assert.deepEqual(earned, ['first-plant', 'first-water', 'first-growth', 'new-leaf'])
+  assert.equal(plantUrl('https://plantfit.example/app/', 'a b'), 'https://plantfit.example/app/#plant/a%20b')
+  assert.equal(plantUrl('file:///C:/PlantFit.html', 'a'), '')
+  assert(buyingGuide.flatMap(([, items]) => items).length >= 10)
 }
 const standalone = process.env.PLANT_FIT_HTML
 const url = standalone ? pathToFileURL(path.resolve(standalone)).href : `http://127.0.0.1:${process.env.PLANT_FIT_PORT ?? 4187}/`
@@ -488,6 +509,26 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
       assert.match(await page.locator('#diagnose-status').innerText(), /기록했습니다/)
       assert.match(await page.evaluate(() => localStorage.getItem('plant-fit.plants.v1')), /증상: 잎이 노랗게/)
       console.log('Beginner recommend, first-month, watering check and diagnosis checks passed')
+      await page.goto(`${url}#collection`)
+      assert.match(await page.locator('#diary').innerText(), /연속 기록 중[\s\S]*첫 물주기 기록/)
+      await page.getByRole('button', { name: '추천 화분 관리 상세' }).click()
+      assert.match(await page.locator('#season-tasks').innerText(), /분갈이[\s\S]*비료/)
+      await page.locator('#open-label').click()
+      await page.locator('#labels').waitFor({ state: 'visible' })
+      await page.waitForFunction(() => document.querySelectorAll('.plant-label').length === 1)
+      await page.locator('#label-base').fill('https://plantfit.example/')
+      await page.waitForFunction(() => document.querySelector('.label-qr svg'))
+      assert.match(await page.locator('.label-qr').getAttribute('data-url'), /^https:\/\/plantfit\.example\/#plant\//)
+      await page.locator('nav a[href="#vacation"]').click()
+      await page.locator('#vacation-start').waitFor({ state: 'visible' })
+      await page.locator('#vacation-start').fill('2099-01-01')
+      await page.locator('#vacation-end').fill('2099-01-10')
+      await page.locator('#vacation-save').click()
+      assert.match(await page.locator('#vacation-plan').innerText(), /추천 화분[\s\S]*돌아와서 확인할 것/)
+      await page.locator('nav a[href="#buying"]').click()
+      await page.locator('#buy-leaf-color').check()
+      assert.match(await page.locator('#buying-result').innerText(), /^1\//)
+      console.log('Season timing, vacation, diary badges, buying guide and QR label checks passed')
     } finally {
       await context?.close()
       const actual = await realpath(directory)
