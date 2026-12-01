@@ -13,6 +13,7 @@ const files = {
   '/photos.js': ['photos.js', 'text/javascript; charset=utf-8'],
   '/growth.js': ['growth.js', 'text/javascript; charset=utf-8'],
   '/care.js': ['care.js', 'text/javascript; charset=utf-8'],
+  '/beginner.js': ['beginner.js', 'text/javascript; charset=utf-8'],
   '/jszip.min.js': ['jszip.min.js', 'text/javascript; charset=utf-8'],
   '/JSZip-LICENSE.markdown': ['JSZip-LICENSE.markdown', 'text/plain; charset=utf-8'],
   '/original-data.js': ['original-data.js', 'text/javascript; charset=utf-8'],

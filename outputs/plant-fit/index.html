@@ -14,6 +14,8 @@
     <nav aria-label="주 메뉴">
       <a href="#collection">내 식물</a>
       <a href="#library">식물 도감</a>
+      <a href="#recommend">식물 추천</a>
+      <a href="#diagnose">증상 진단</a>
       <a href="#spreadsheet">엑셀 양식</a>
     </nav>
     <div id="quick-plants" class="quick-plants" aria-label="최근 등록한 화분"></div>
@@ -71,6 +73,24 @@
       <ul id="owned" class="rows"></ul>
       <div id="owned-pages" class="pagination" aria-label="내 식물 페이지"></div>
     </section>
+    <section id="recommend" class="panel" hidden>
+      <p>우리 집 환경을 고르면 키우기 쉬운 실내식물을 골라 드려요.</p>
+      <form id="recommend-form" class="recommend-form">
+        <fieldset><legend>식물을 둘 자리는 얼마나 밝나요?</legend><div id="recommend-light" class="choice-group"></div></fieldset>
+        <fieldset><legend>얼마나 자주 돌볼 수 있나요?</legend><div id="recommend-care" class="choice-group"></div></fieldset>
+        <fieldset><legend>반려동물이 있나요?</legend><div id="recommend-pets" class="choice-group"></div></fieldset>
+        <label class="care-checkbox"><input id="recommend-easy" type="checkbox" checked>어려운 식물은 빼고 보기</label>
+      </form>
+      <p id="recommend-count" class="result" role="status"></p>
+      <ul id="recommend-list" class="recommend-list"></ul>
+      <p id="recommend-source" class="meta"></p>
+    </section>
+    <section id="diagnose" class="panel" hidden>
+      <p>식물에 보이는 증상을 고르면 흔한 원인과 확인 방법, 해결법을 알려 드려요.</p>
+      <label>내 화분 (선택하면 기록을 함께 참고해요)<select id="diagnose-plant"></select></label>
+      <fieldset class="symptom-picker"><legend>어떤 증상이 보이나요?</legend><div id="symptom-list" class="choice-group"></div></fieldset>
+      <div id="diagnose-result" aria-live="polite"></div>
+    </section>
     <section id="spreadsheet" class="panel" hidden>
       <p>원본 관리표의 계절별 코드, 통풍 중요도, 추천 장소 A~E를 반영한 빈 입력 양식입니다.</p>
       <a class="button" href="./plant-fit-template.xlsx" download="PLANT-FIT-식물관리-양식.xlsx">엑셀 양식 다운로드</a>
@@ -115,6 +135,7 @@
       <button id="close-detail" class="secondary" type="button">닫기</button>
     </div>
     <p id="detail-meta" class="meta"></p>
+    <div id="detail-beginner" class="beginner-card"></div>
     <h3 id="care-heading">관리 방법</h3>
     <dl id="care-guide"></dl>
     <p id="care-source" class="meta"></p>
@@ -140,6 +161,11 @@
       <div id="plant-snapshot" class="snapshot"></div>
       <div class="dashboard-columns">
         <div class="dashboard-primary">
+          <section id="first-month-card" class="dashboard-card first-month" aria-labelledby="first-month-title" hidden>
+            <div class="dashboard-card-title"><h3 id="first-month-title">첫 30일 가이드</h3><span id="first-month-day" class="badge"></span></div>
+            <p id="first-month-progress" class="meta"></p>
+            <ul id="first-month-steps" class="rows"></ul>
+          </section>
           <section class="dashboard-card">
             <div class="dashboard-card-title"><h3>최근 관리 활동</h3><button id="quick-care" class="secondary" type="button">관리 열기</button></div>
             <ul id="dashboard-activity" class="rows"></ul>
@@ -150,6 +176,11 @@
           </section>
         </div>
         <div class="dashboard-side">
+          <section class="dashboard-card" aria-labelledby="beginner-title">
+            <h3 id="beginner-title">초보 가이드</h3>
+            <div id="beginner-summary" class="beginner-card"></div>
+            <button id="open-diagnose" class="secondary" type="button">증상 진단하기</button>
+          </section>
           <section class="dashboard-card due-card">
             <h3>다음 할 일</h3>
             <div id="dashboard-next"></div>
@@ -167,6 +198,15 @@
       </div>
     </section>
     <section id="panel-care" role="tabpanel" aria-labelledby="tab-care" hidden>
+      <section id="watering-check" class="dashboard-card watering-check" aria-labelledby="watering-check-title">
+        <h3 id="watering-check-title">물 주기 전 흙 확인</h3>
+        <p id="watering-method-title" class="method-title"></p>
+        <p id="watering-method"></p>
+        <fieldset><legend>지금 흙 상태는 어떤가요?</legend><div id="soil-buttons" class="choice-group"></div></fieldset>
+        <p id="soil-result" class="soil-result" role="status"></p>
+        <button id="soil-water" type="button" hidden>지금 물 주고 기록</button>
+        <details><summary>물주기 기본 원칙</summary><ul id="watering-basics"></ul></details>
+      </section>
       <p id="watering-status" role="status"></p>
       <div class="dashboard-card-title"><h3>관리 항목</h3><button id="edit-care-plans" class="secondary" type="button">항목·주기 설정</button></div>
       <ul id="routine-actions" class="rows"></ul>

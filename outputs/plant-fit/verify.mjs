@@ -8,6 +8,7 @@ import { corePlants as plants, plants as allPlants, indoorPlants, careFor, recom
 import source from './original-data.js'
 import { carePlans, datesFor, nextCareDate } from './care.js'
 import { backupSheets, buildBackupWorkbook } from './backup.js'
+import { beginnerInfo, diagnose, recommendPlants, symptoms, waterNeed, firstMonthSteps } from './beginner.js'
 
 assert.equal(plants.length, 20)
 assert.equal(new Set(plants.map((plant) => plant.id)).size, 20)
@@ -39,6 +40,26 @@ assert.equal(JSON.parse(backupRaw.slice(1).map(([value]) => value).join('')).pla
   const zip = await JSZip.loadAsync(await (await buildBackupWorkbook(JSZip, [backupPlant], [])).generateAsync({ type: 'nodebuffer' }))
   assert.match(await zip.file('xl/workbook.xml').async('string'), /내 식물.*관리 기록.*성장 기록.*백업 원본/)
   assert.match(await zip.file('xl/worksheets/sheet1.xml').async('string'), /거실 &lt;몬&gt;/)
+}
+{
+  const monstera = indoorPlants.find(({ name }) => name === '몬스테라')
+  const info = beginnerInfo(monstera, monstera, '2026-06-01')
+  assert.equal(info.difficultyLabel, '쉬움')
+  assert.equal(info.toxic, true)
+  assert.match(info.tip, /간접광/)
+  assert.equal(waterNeed(monstera, monstera, '2026-06-01'), 'high')
+  assert.equal(waterNeed(monstera, monstera, '2026-12-01'), 'mid')
+  assert(indoorPlants.every((plant) => [1, 2, 3].includes(beginnerInfo(plant, plant, '2026-12-01').difficulty)))
+  const petSafe = recommendPlants(indoorPlants, { light: 'medium', care: 'forget', pets: 'yes' }, (plant) => plant, '2026-12-01')
+  assert(petSafe.length >= 3 && petSafe.every(({ info }) => info.toxic === false && info.difficulty < 3))
+  assert(!petSafe.some(({ plant }) => /몬스테라|스킨답서스|산세베리아/.test(plant.name)))
+  assert(recommendPlants(indoorPlants, { light: 'low', care: 'weekly' }, (plant) => plant, '2026-12-01').length > 0)
+  const soaked = { name: '산세베리아', scientific: 'Dracaena trifasciata', registeredDate: '2026-01-01', soilChecks: { '2026-12-01': 'wet' } }
+  assert.equal(diagnose('yellow', soaked, { today: '2026-12-01' }).causes[0].id, 'overwater')
+  const thirsty = { name: '보스턴고사리', scientific: 'Nephrolepis exaltata', registeredDate: '2026-01-01', lastWateredDate: '2026-11-01' }
+  assert.equal(diagnose('droop', thirsty, { today: '2026-12-01' }).causes[0].id, 'underwater')
+  assert(symptoms.length >= 10 && symptoms.every(({ causes }) => causes.every(({ check, fix }) => check && fix)))
+  assert.equal(firstMonthSteps.at(-1).to, 30)
 }
 const standalone = process.env.PLANT_FIT_HTML
 const url = standalone ? pathToFileURL(path.resolve(standalone)).href : `http://127.0.0.1:${process.env.PLANT_FIT_PORT ?? 4187}/`
@@ -195,6 +216,13 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
     await page.locator('#repot-today').click()
     await page.locator('#condition-note').fill('겉흙 마름')
     await page.locator('#save-condition-note').click()
+    assert.match(await page.locator('#watering-method-title').innerText(), /확인/)
+    await page.locator('#soil-wet').click()
+    assert.match(await page.locator('#soil-result').innerText(), /물을 주지|더 주지|젖어/)
+    assert.equal(await page.locator('#soil-water').isVisible(), false)
+    await page.locator('#tab-status').click()
+    assert.match(await page.locator('#beginner-summary').innerText(), /난이도 쉬움[\s\S]*독성 있음[\s\S]*핵심 한 줄 팁/)
+    assert.match(await page.locator('#first-month-day').innerText(), /1일째/)
     await page.locator('#tab-growth').click()
     const png = Buffer.from(await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1]), 'base64')
     await page.locator('#growth-form [name=height]').fill('12.5')
@@ -434,6 +462,30 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
       await page.getByRole('button', { name: 'HTML 저장 확인 관리 상세' }).click()
       await page.locator('#owned-photo').waitFor({ state: 'visible' })
       console.log('Standalone HTML kept plant records and photos after closing and reopening Chrome')
+      await page.goto(`${url}#recommend`)
+      await page.locator('#recommend-pets label', { hasText: '고양이' }).click()
+      assert.doesNotMatch(await page.locator('#recommend-list').innerText(), /독성 있음|몬스테라/)
+      await page.locator('#recommend-list .recommend-item').first().getByRole('button', { name: /내 식물에 추가/ }).click()
+      await page.locator('[name=nickname]').fill('추천 화분')
+      await page.locator('#plant-form button[type=submit]').click()
+      await page.getByRole('button', { name: '추천 화분 관리 상세' }).click()
+      await page.locator('#first-month-card').waitFor({ state: 'visible' })
+      assert.match(await page.locator('#first-month-day').innerText(), /1일째/)
+      await page.locator('#first-spot').check()
+      await page.waitForFunction(() => document.querySelector('#first-month-progress').textContent.includes('1/'))
+      await page.locator('#tab-care').click()
+      await page.locator('#soil-dry').click()
+      await page.locator('#soil-water').click()
+      await page.locator('#confirm-water [value=confirm]').click()
+      await page.waitForFunction(() => document.querySelector('#soil-result').textContent.includes('이미'))
+      await page.locator('#tab-status').click()
+      await page.locator('#open-diagnose').click()
+      await page.locator('#symptom-yellow').click()
+      assert.match(await page.locator('#diagnose-result').innerText(), /추천 화분[\s\S]*확인해 보세요[\s\S]*이렇게 해 보세요/)
+      await page.getByRole('button', { name: /오늘 상태 메모에 기록/ }).click()
+      assert.match(await page.locator('#diagnose-status').innerText(), /기록했습니다/)
+      assert.match(await page.evaluate(() => localStorage.getItem('plant-fit.plants.v1')), /증상: 잎이 노랗게/)
+      console.log('Beginner recommend, first-month, watering check and diagnosis checks passed')
     } finally {
       await context?.close()
       const actual = await realpath(directory)

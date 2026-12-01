@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 
 const source = (name) => readFile(new URL(name, import.meta.url), 'utf8')
-const modules = ['app.js', 'original-data.js', 'catalog.js', 'plant-climate.js', 'indoor-reference.js', 'workbook.js', 'backup.js', 'photos.js', 'growth.js', 'care.js']
+const modules = ['app.js', 'original-data.js', 'catalog.js', 'plant-climate.js', 'indoor-reference.js', 'workbook.js', 'backup.js', 'photos.js', 'growth.js', 'care.js', 'beginner.js']
 const imports = Object.fromEntries(await Promise.all(modules.map(async (name) => {
   const code = (await source(name)).replace(/(from\s+['"])\.\/([\w.-]+\.js)(['"])/g, (_, start, dependency, end) => {
     if (!modules.includes(dependency)) throw new Error(`Include ${dependency} in the standalone build`)

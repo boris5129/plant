@@ -183,3 +183,55 @@ summary { cursor: pointer; color: var(--green); font-weight: 700; }
 .account-fields { display: grid; gap: 12px; }
 .account-fields input:disabled { background: #f5f7f8; }
 @media (max-width: 430px) { .actual-location-row { grid-template-columns: 1fr; } }
+/* 초보자 안내 */
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.badge { display: inline-flex; align-items: center; min-height: 26px; padding: 2px 9px; border-radius: 999px; background: #eef1f3; color: #2c3236; font-size: .82rem; font-weight: 700; white-space: nowrap; }
+.badge.level-1, .badge.safe { background: var(--accent-soft); color: var(--green); }
+.badge.level-2 { background: #fff1bf; color: #6d4c00; }
+.badge.level-3, .badge.warn { background: #fde4e1; color: #8c2420; }
+.beginner-card { display: grid; gap: 6px; margin: 8px 0 12px; }
+.key-tip { padding: 10px 12px; background: #eef5ee; border-left: 4px solid var(--accent); border-radius: 6px; font-size: 1.02rem; line-height: 1.5; overflow-wrap: anywhere; }
+.key-tip strong { color: var(--green); }
+#beginner-summary + button { justify-self: start; }
+.first-month { border-color: #8ad3aa; }
+.first-month-step { border-top: 1px solid var(--border); padding: 8px 0; overflow-wrap: anywhere; }
+.first-month-step .care-checkbox { margin: 0; font-weight: 700; }
+.first-month-step .meta { display: block; }
+.first-month-step.now { background: var(--accent-soft); margin: 0 -8px; padding: 8px; border-radius: 6px; }
+.first-month-step.done p, .first-month-step.done .care-checkbox { color: var(--muted); }
+.first-month-step.done .care-checkbox { text-decoration: line-through; }
+.watering-check { margin-bottom: 16px; display: grid; gap: 8px; }
+.watering-check fieldset, .recommend-form fieldset, .symptom-picker { border: 0; margin: 0; padding: 0; min-width: 0; }
+.watering-check legend, .recommend-form legend, .symptom-picker legend { font-weight: 700; font-size: .9rem; margin-bottom: 6px; padding: 0; }
+.method-title { font-weight: 800; color: var(--green); }
+.choice-group { display: flex; flex-wrap: wrap; gap: 6px; }
+.choice-group button { white-space: normal; text-align: left; }
+.choice-group button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.soil-result { padding: 10px 12px; border-radius: 8px; background: #f5f7f8; }
+.soil-result.dry { background: var(--accent-soft); }
+.soil-result.moist { background: #eef4fb; }
+.soil-result.wet { background: #fff1bf; }
+#soil-water { justify-self: start; }
+#watering-basics { margin: 6px 0 0; padding-left: 20px; }
+.recommend-form { gap: 14px; margin-bottom: 14px; }
+.choice { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 11px; border: 1px solid #b6cabd; border-radius: 8px; font-weight: 400; cursor: pointer; }
+.choice:has(input:checked) { background: var(--accent-soft); border-color: var(--green); font-weight: 700; }
+.choice input { width: 17px; height: 17px; min-height: 0; margin: 0; accent-color: var(--green); }
+.recommend-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.recommend-item { display: grid; align-content: start; gap: 6px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; overflow-wrap: anywhere; }
+.recommend-name { font-size: 1.15rem; font-weight: 800; }
+.reasons { margin: 0; padding-left: 18px; color: var(--muted); font-size: .9rem; }
+.recommend-item .section-heading { margin: 4px 0 0; }
+#recommend-source { margin-top: 14px; }
+#recommend-source a, #care-source a { color: var(--green); }
+#diagnose-plant { max-width: 420px; }
+.symptom-picker { margin: 16px 0; }
+#diagnose-result h2 { margin: 8px 0 6px; }
+#diagnose-result h3 { margin: 14px 0 6px; font-size: 1rem; }
+.diagnose-hints { margin: 0; padding: 10px 12px 10px 30px; background: #eef4fb; border-radius: 8px; }
+.diagnose-causes { margin: 0; padding-left: 22px; }
+.diagnose-causes li { padding: 10px 0; }
+.diagnose-causes p { margin-top: 4px; }
+.cause-name { font-size: 1.05rem; }
+#diagnose-result > .meta:last-child { margin-top: 12px; }
+@media (max-width: 680px) { .choice-group { display: grid; } .recommend-list { grid-template-columns: 1fr; } }
