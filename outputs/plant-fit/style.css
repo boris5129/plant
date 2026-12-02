@@ -281,3 +281,85 @@ summary { cursor: pointer; color: var(--green); font-weight: 700; }
   .label-sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .label-qr { background: white; }
 }
+/* 오늘 할 일 · 계절 알림 */
+.small-button { min-height: 34px; padding: 4px 10px; font-size: .85rem; }
+.today-board, .season-board { margin: 0 0 20px; padding: 16px; border: 1px solid #8ad3aa; border-radius: 12px; background: #f6fcf8; }
+.season-board { border-color: #eed17c; background: #fffbea; }
+.today-board h3 { margin: 16px 0 4px; font-size: 1rem; }
+.today-board #today-summary { margin: 4px 0 8px; }
+.task-list, .alert-list { list-style: none; margin: 0; padding: 0; }
+.task-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--border); }
+.task-check { display: flex; align-items: center; gap: 10px; font-weight: 400; cursor: pointer; min-width: 0; }
+.task-check input { width: 22px; height: 22px; min-height: 0; margin: 0; flex: none; accent-color: var(--green); }
+.task-text { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.task-item.finished .task-text strong { text-decoration: line-through; color: var(--muted); }
+.task-plant { justify-self: end; font-size: .9rem; max-width: 12em; overflow-wrap: anywhere; }
+.alert-item { padding: 10px 0; border-top: 1px solid var(--border); display: grid; gap: 4px; overflow-wrap: anywhere; }
+.alert-list .alert-item:first-child { border-top: 0; }
+.alert-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.alert-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.badge.info { background: #eef4fb; color: #0b4f7c; }
+.season-card { border-color: #eed17c; }
+.season-card .alert-item p { font-size: .92rem; }
+@media (max-width: 520px) { .task-item { grid-template-columns: minmax(0, 1fr) auto; } .task-item .small-button { grid-column: 1 / -1; justify-self: start; margin-left: 32px; } }
+/* 병해충 도감 */
+.pest-list { display: grid; gap: 8px; }
+.pest-card { border: 1px solid var(--border); border-radius: 10px; padding: 0 14px; }
+.pest-card[open] { padding-bottom: 12px; border-color: #b6cabd; }
+.pest-card summary { display: grid; gap: 3px; padding: 12px 0; cursor: pointer; list-style-position: outside; }
+.pest-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 1.05rem; }
+.pest-section h3 { margin: 12px 0 4px; font-size: .95rem; color: var(--green); }
+.pest-section ul { margin: 0; padding-left: 20px; }
+.pest-card > .meta { margin-top: 8px; }
+.pest-safety { margin-top: 16px; padding: 10px 12px; background: #fff1bf; border-radius: 8px; color: #4d3800; }
+.cause-name + p, .diagnose-causes .small-button { margin-top: 6px; }
+/* 물주기 패턴 분석 */
+.water-analysis { margin: 0 0 16px; display: grid; gap: 8px; }
+.water-analysis .dashboard-card-title select { width: auto; min-height: 36px; padding: 4px 8px; }
+.water-verdict { padding: 10px 12px; border-radius: 8px; background: #f5f7f8; font-weight: 700; }
+.water-verdict.good { background: var(--accent-soft); color: var(--green); }
+.water-verdict.often { background: #eef4fb; color: #0b4f7c; }
+.water-verdict.late, .water-verdict.irregular { background: #fff1bf; color: #6d4c00; }
+#water-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+#water-stats:empty { display: none; }
+.water-svg { display: block; width: 100%; height: auto; }
+.water-grid { stroke: var(--border); stroke-width: 1; }
+.water-band { fill: #e1f7eb; }
+.water-target { stroke: var(--green); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.water-axis { fill: var(--muted); font-size: 12px; }
+.water-value { fill: #2c3236; font-size: 12px; font-weight: 700; }
+.water-bar { stroke: #fff; stroke-width: 1; }
+.water-bar.ok { fill: #16a667; }
+.water-bar.often { fill: #087cc4; }
+.water-bar.late { fill: #c67508; }
+.water-bar:hover { opacity: .8; }
+.water-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .85rem; color: #2c3236; margin-top: 4px; }
+.legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.legend-swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.legend-item.ok .legend-swatch { background: #16a667; }
+.legend-item.often .legend-swatch { background: #087cc4; }
+.legend-item.late .legend-swatch { background: #c67508; }
+.legend-item.band .legend-swatch { background: #e1f7eb; border: 1px solid #8ad3aa; }
+.legend-item.target .legend-swatch { width: 16px; height: 0; border-radius: 0; border-top: 2px dashed var(--green); }
+.water-tips { margin: 0; padding-left: 20px; }
+.water-tips:empty { display: none; }
+.water-table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: .9rem; }
+.water-table th, .water-table td { text-align: left; padding: 5px 6px; border-top: 1px solid var(--border); }
+@media (max-width: 680px) { #water-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 사진 비교 */
+.photo-compare { margin: 18px 0; padding: 14px; border: 1px solid var(--border); border-radius: 10px; display: grid; gap: 10px; }
+.photo-compare h3 { margin: 0; }
+.compare-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.compare-mode { grid-column: 1 / -1; border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.compare-mode legend { font-weight: 700; font-size: .9rem; padding: 0; margin-bottom: 6px; }
+.compare-stage[data-mode="side"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.compare-stage figure { margin: 0; display: grid; gap: 4px; }
+.compare-stage figure img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 8px; background: #eef4ef; }
+.compare-stage figcaption { font-size: .875rem; color: var(--muted); text-align: center; }
+.compare-slider { position: relative; overflow: hidden; border-radius: 8px; background: #eef4ef; aspect-ratio: 3 / 4; max-width: 520px; margin: 0 auto; }
+.compare-slider img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.compare-line { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .25); pointer-events: none; }
+.compare-tags { position: absolute; left: 8px; right: 8px; top: 8px; display: flex; justify-content: space-between; pointer-events: none; }
+.compare-tags span { background: rgb(0 0 0 / .6); color: #fff; font-size: .8rem; padding: 2px 8px; border-radius: 999px; }
+#compare-range { display: block; width: 100%; max-width: 520px; margin: 8px auto 0; min-height: 32px; padding: 0; border: 0; accent-color: var(--green); }
+@media (max-width: 520px) { .compare-controls { grid-template-columns: 1fr; } }

@@ -17,6 +17,7 @@
       <a href="#library">식물 도감</a>
       <a href="#recommend">식물 추천</a>
       <a href="#diagnose">증상 진단</a>
+      <a href="#pests">병해충 도감</a>
       <a href="#buying">구매 가이드</a>
       <a href="#vacation">휴가 모드</a>
       <a href="#spreadsheet">엑셀 양식</a>
@@ -56,6 +57,20 @@
         <a class="button secondary" href="#labels">QR 라벨 인쇄</a>
       </div>
       <p>추가한 화분은 이 브라우저에 저장됩니다.</p>
+      <section id="today-board" class="today-board" aria-labelledby="today-title">
+        <div class="dialog-header">
+          <h2 id="today-title">오늘 할 일</h2>
+          <span id="today-progress" class="badge"></span>
+        </div>
+        <p id="today-summary" class="meta" role="status"></p>
+        <ul id="today-list" class="task-list"></ul>
+        <h3 id="week-title">이번 주 예정</h3>
+        <ul id="week-list" class="task-list"></ul>
+      </section>
+      <section id="season-board" class="season-board" aria-labelledby="season-board-title" hidden>
+        <h2 id="season-board-title">이번 계절 관리 알림</h2>
+        <ul id="season-list" class="alert-list"></ul>
+      </section>
       <a id="vacation-banner" class="vacation-banner" href="#vacation" hidden></a>
       <section id="diary" class="diary" aria-labelledby="diary-title">
         <div class="dialog-header"><h2 id="diary-title">식물 일기</h2><span id="diary-streak" class="badge"></span></div>
@@ -134,6 +149,16 @@
       <fieldset class="symptom-picker"><legend>인쇄할 화분</legend><div id="label-plants" class="choice-group"></div></fieldset>
       <div class="section-heading"><button id="label-print" type="button">라벨 인쇄</button></div>
       <div id="label-sheet" class="label-sheet"></div>
+    </section>
+    <section id="pests" class="panel" hidden>
+      <p>실내·베란다 화분에 흔한 해충과 병을 증상, 확인 방법, 바로 할 일, 예방법으로 정리했어요.</p>
+      <div class="controls">
+        <label>종류<select id="pest-kind"><option value="">전체</option><option value="pest">해충</option><option value="disease">병·곰팡이</option></select></label>
+        <label>이름이나 증상으로 찾기<input id="pest-search" type="search" placeholder="예: 거미줄, 끈적, 하얀 가루"></label>
+      </div>
+      <p id="pest-count" class="result" role="status"></p>
+      <div id="pest-list" class="pest-list"></div>
+      <p id="pest-safety" class="meta pest-safety"></p>
     </section>
     <section id="spreadsheet" class="panel" hidden>
       <p>원본 관리표의 계절별 코드, 통풍 중요도, 추천 장소 A~E를 반영한 빈 입력 양식입니다.</p>
@@ -229,6 +254,10 @@
             <h3 id="season-tasks-title">분갈이·비료 시기</h3>
             <ul id="season-tasks" class="rows"></ul>
           </section>
+          <section id="plant-season-card" class="dashboard-card season-card" aria-labelledby="plant-season-title" hidden>
+            <h3 id="plant-season-title">이번 계절 주의</h3>
+            <ul id="plant-season-alerts" class="alert-list"></ul>
+          </section>
           <section class="dashboard-card due-card">
             <h3>다음 할 일</h3>
             <div id="dashboard-next"></div>
@@ -254,6 +283,17 @@
         <p id="soil-result" class="soil-result" role="status"></p>
         <button id="soil-water" type="button" hidden>지금 물 주고 기록</button>
         <details><summary>물주기 기본 원칙</summary><ul id="watering-basics"></ul></details>
+      </section>
+      <section id="water-analysis" class="dashboard-card water-analysis" aria-labelledby="water-analysis-title">
+        <div class="dashboard-card-title">
+          <h3 id="water-analysis-title">물주기 패턴 분석</h3>
+          <select id="water-range" aria-label="분석 기간"><option value="90">최근 3개월</option><option value="180" selected>최근 6개월</option><option value="365">최근 1년</option></select>
+        </div>
+        <p id="water-verdict" class="water-verdict"></p>
+        <div id="water-stats" class="snapshot"></div>
+        <div id="water-chart" class="water-chart"></div>
+        <ul id="water-tips" class="water-tips"></ul>
+        <details id="water-table-wrap"><summary>간격 표로 보기</summary><table id="water-table" class="water-table"></table></details>
       </section>
       <p id="watering-status" role="status"></p>
       <div class="dashboard-card-title"><h3>관리 항목</h3><button id="edit-care-plans" class="secondary" type="button">항목·주기 설정</button></div>
@@ -284,6 +324,20 @@
       <div id="growth-report" class="snapshot"></div>
       <label>추이 항목<select id="growth-metric"><option value="height">높이</option><option value="leaves">잎 수</option><option value="fruit">열매 수</option></select></label>
       <div id="growth-trend" class="growth-trend"></div>
+      <section id="photo-compare" class="photo-compare" aria-labelledby="photo-compare-title">
+        <h3 id="photo-compare-title">사진으로 성장 비교</h3>
+        <p id="compare-empty" class="meta">성장 기록에 사진을 두 장 이상 올리면 날짜별로 비교할 수 있어요.</p>
+        <div id="compare-controls" class="compare-controls" hidden>
+          <label>이전 사진<select id="compare-before"></select></label>
+          <label>이후 사진<select id="compare-after"></select></label>
+          <fieldset class="compare-mode"><legend>보기 방식</legend>
+            <label class="choice"><input type="radio" name="compare-mode" value="side" checked>나란히</label>
+            <label class="choice"><input type="radio" name="compare-mode" value="slider">슬라이더</label>
+          </fieldset>
+        </div>
+        <p id="compare-diff" class="meta" aria-live="polite"></p>
+        <div id="compare-stage" class="compare-stage"></div>
+      </section>
       <h3>이달의 실제 관리</h3>
       <ul id="growth-care-log" class="rows"></ul>
       <h3>성장 기록</h3>

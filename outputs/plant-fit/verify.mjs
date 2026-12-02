@@ -9,6 +9,8 @@ import source from './original-data.js'
 import { carePlans, datesFor, nextCareDate } from './care.js'
 import { backupSheets, buildBackupWorkbook } from './backup.js'
 import { seasonalTasks, tripPhase, vacationPlan, badges, streaks, plantUrl, buyingGuide } from './extras.js'
+import { careTasks, seasonalAlerts, wateringAnalysis } from './insights.js'
+import { pestGuide, causeToPest } from './pests.js'
 import { beginnerInfo, diagnose, recommendPlants, symptoms, waterNeed, firstMonthSteps } from './beginner.js'
 
 assert.equal(plants.length, 20)
@@ -63,6 +65,38 @@ assert.equal(JSON.parse(backupRaw.slice(1).map(([value]) => value).join('')).pla
   assert.equal(diagnose('droop', thirsty, { today: '2026-12-01' }).causes[0].id, 'underwater')
   assert(symptoms.length >= 10 && symptoms.every(({ causes }) => causes.every(({ check, fix }) => check && fix)))
   assert.equal(firstMonthSteps.at(-1).to, 30)
+}
+{
+  const potted = { id: 'p1', name: '보스턴고사리', scientific: 'Nephrolepis exaltata', registeredDate: '2026-08-01',
+    carePlans: { water: { enabled: true, interval: 7 }, feed: { enabled: true, interval: 30 }, repot: { enabled: true, interval: 365 } },
+    routineHistory: { water: ['2026-11-20'], feed: ['2026-11-05'] } }
+  const tasks = careTasks([potted], '2026-12-01')
+  assert.deepEqual(tasks.today.map(({ plan, late }) => `${plan.id}:${late}`), ['water:4'])
+  assert.deepEqual(tasks.week.map(({ plan, date }) => `${plan.id}:${date}`), ['feed:2026-12-05'])
+  const watered = { ...potted, routineHistory: { ...potted.routineHistory, water: ['2026-11-20', '2026-12-01'] } }
+  assert.equal(careTasks([watered], '2026-12-01').today[0].done, true)
+  assert.equal(careTasks([{ ...potted, carePlans: { water: { enabled: false } } }], '2026-12-01').today.length, 0)
+  const ids = (plant, date, place) => seasonalAlerts(plant, date, place).map(({ id }) => id)
+  assert(ids(potted, '2026-12-15', '실내 밝은 창가').includes('winter-window-cold'))
+  assert(ids(potted, '2026-12-15', '실내 밝은 창가').includes('winter-heating-dry'))
+  assert(!ids(potted, '2026-12-15', '거실 선반').includes('winter-window-cold'))
+  assert(ids(potted, '2026-07-10', '남향 창가').includes('summer-sun'))
+  assert(ids({ name: '알로에', scientific: 'Aloe vera' }, '2026-07-10', '베란다').includes('summer-dormant'))
+  assert(ids(potted, '2026-10-01', '베란다').includes('autumn-bring-in'))
+  const history = { ...potted, routineHistory: { water: ['2026-09-01', '2026-09-03', '2026-09-05', '2026-09-07', '2026-09-09'] } }
+  const often = wateringAnalysis(history, '2026-09-10', { need: 'mid' })
+  assert.equal(often.verdict, 'often')
+  assert.deepEqual(often.counts, { often: 4, ok: 0, late: 0 })
+  const late = wateringAnalysis({ ...history, routineHistory: { water: ['2026-06-01', '2026-06-20', '2026-07-10', '2026-07-30'] } }, '2026-08-01')
+  assert.equal(late.verdict, 'late')
+  const good = wateringAnalysis({ ...history, routineHistory: { water: ['2026-06-01', '2026-06-08', '2026-06-15', '2026-06-21'] } }, '2026-06-22')
+  assert.equal(good.verdict, 'good')
+  assert.equal(wateringAnalysis({ ...history, routineHistory: { water: ['2026-06-01'] } }, '2026-06-22').verdict, 'insufficient')
+  const estimated = wateringAnalysis({ name: '산세베리아', routineHistory: { water: ['2026-06-01', '2026-06-15', '2026-06-29'] } }, '2026-06-30', { need: 'low' })
+  assert.equal(estimated.custom, false)
+  assert.equal(estimated.target, 14)
+  assert(pestGuide.length >= 12 && pestGuide.every((entry) => entry.symptoms.length && entry.actions.length && entry.check && entry.treatment && entry.prevention))
+  assert(Object.values(causeToPest).every((id) => pestGuide.some((entry) => entry.id === id)))
 }
 {
   const old = { name: '몬스테라', scientific: 'Monstera deliciosa', registeredDate: '2025-01-10', routineHistory: { repot: ['2025-03-01'], feed: ['2026-05-01'] } }
@@ -529,6 +563,63 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
       await page.locator('#buy-leaf-color').check()
       assert.match(await page.locator('#buying-result').innerText(), /^1\//)
       console.log('Season timing, vacation, diary badges, buying guide and QR label checks passed')
+      const day = await page.evaluate(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()))
+      const shift = (days) => {
+        const value = new Date(`${day}T00:00:00Z`)
+        value.setUTCDate(value.getUTCDate() + days)
+        return value.toISOString().slice(0, 10)
+      }
+      const waterHistory = [-60, -58, -56, -40, -21, -14, -8].map(shift)
+      await page.evaluate((plant) => {
+        const list = JSON.parse(localStorage.getItem('plant-fit.plants.v1'))
+        localStorage.setItem('plant-fit.plants.v1', JSON.stringify([...list, plant]))
+      }, { id: 'qa-water', name: '보스턴고사리', scientific: 'Nephrolepis exaltata', nickname: '분석 화분', registeredDate: shift(-120),
+        actualPlace: 'place:실내 밝은 창가', carePlans: { water: { enabled: true, interval: 7 }, feed: { enabled: true, interval: 3 } },
+        routineHistory: { water: waterHistory, feed: [shift(-3)] }, waterDates: waterHistory, lastWateredDate: shift(-8) })
+      await page.goto(`${url}#collection`)
+      await page.reload()
+      const todayText = await page.locator('#today-list').innerText()
+      assert.match(todayText, /물주기[\s\S]*1일 지남[\s\S]*분석 화분/)
+      assert.match(todayText, /영양제·비료[\s\S]*분석 화분/)
+      await page.locator('[id="task-qa-water:feed"]').check()
+      await page.waitForFunction(() => document.querySelector('#today-progress').textContent.startsWith('1/'))
+      await page.locator('[id="task-qa-water:water"]').check()
+      await page.locator('#confirm-water button[value=confirm]').click()
+      await page.waitForFunction(() => document.querySelector('#today-progress').textContent.startsWith('2/'))
+      await page.reload()
+      assert.equal(await page.locator('[id="task-qa-water:water"]').isChecked(), true)
+      const month = Number(day.slice(5, 7))
+      if ([11, 12, 1, 2, 3].includes(month)) assert.match(await page.locator('#season-list').innerText(), /창가 냉해 주의[\s\S]*분석 화분/)
+      await page.locator('nav a[href="#pests"]').click()
+      await page.locator('#pest-search').fill('거미줄')
+      assert.match(await page.locator('#pest-list').innerText(), /응애/)
+      await page.locator('nav a[href="#diagnose"]').click()
+      await page.locator('#symptom-pests').click()
+      await page.getByRole('button', { name: '깍지벌레 병해충 도감에서 자세히' }).click()
+      await page.waitForFunction(() => document.querySelector('#pest-mealybug')?.open)
+      await page.goto(`${url}#collection`)
+      await page.getByRole('button', { name: '분석 화분 관리 상세' }).click()
+      await page.locator('#tab-care').click()
+      assert.equal(await page.locator('#water-chart .water-bar').count(), 7)
+      assert.match(await page.locator('#water-stats').innerText(), /너무 자주/)
+      assert.notEqual(await page.locator('#water-verdict').innerText(), '')
+      await page.locator('#tab-growth').click()
+      assert.equal(await page.locator('#compare-controls').isVisible(), false)
+      const photo = Buffer.from(await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1]), 'base64')
+      for (const [date, height] of [[shift(-30), '10'], [day, '14']]) {
+        await page.locator('#growth-form [name=date]').fill(date)
+        await page.locator('#growth-form [name=height]').fill(height)
+        await page.locator('#growth-form [name=photo]').setInputFiles({ name: 'g.png', mimeType: 'image/png', buffer: photo })
+        await page.locator('#save-growth').click()
+        await page.waitForFunction(() => document.querySelector('#growth-status').textContent.includes('저장했습니다'))
+      }
+      await page.waitForFunction(() => document.querySelectorAll('#compare-stage figure img').length === 2)
+      assert.match(await page.locator('#compare-diff').innerText(), /30일 동안[\s\S]*높이 10 → 14cm \(\+4cm\)/)
+      await page.locator('.compare-mode label', { hasText: '슬라이더' }).click()
+      await page.locator('#compare-range').waitFor()
+      await page.locator('#compare-range').fill('20')
+      assert.match(await page.locator('.compare-overlay').getAttribute('style'), /inset\(0px 80% 0px 0px\)|inset\(0 80% 0 0\)/)
+      console.log('Today tasks, seasonal alerts, pest guide, watering analysis and photo comparison checks passed')
     } finally {
       await context?.close()
       const actual = await realpath(directory)

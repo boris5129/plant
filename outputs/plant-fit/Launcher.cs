@@ -25,6 +25,8 @@ internal static class Launcher
         { "/growth.js", new[] { "growth.js", "text/javascript; charset=utf-8" } },
         { "/care.js", new[] { "care.js", "text/javascript; charset=utf-8" } },
         { "/beginner.js", new[] { "beginner.js", "text/javascript; charset=utf-8" } },
+        { "/insights.js", new[] { "insights.js", "text/javascript; charset=utf-8" } },
+        { "/pests.js", new[] { "pests.js", "text/javascript; charset=utf-8" } },
         { "/extras.js", new[] { "extras.js", "text/javascript; charset=utf-8" } },
         { "/qrcode.js", new[] { "qrcode.js", "text/javascript; charset=utf-8" } },
         { "/jszip.min.js", new[] { "jszip.min.js", "text/javascript; charset=utf-8" } },

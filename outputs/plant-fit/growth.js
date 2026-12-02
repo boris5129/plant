@@ -103,7 +103,145 @@ export function showDashboardTrend(entries, month) {
   drawTrend(entries.filter((entry) => entry.date.startsWith(month)), $('#dashboard-trend'), 'height')
 }
 
+// 1. 날짜별 성장 사진 비교 (나란히 또는 슬라이더)
+let compareKey = ''
+let compareUrls = []
+let compareVersion = 0
+const compareBefore = $('#compare-before')
+const compareAfter = $('#compare-after')
+
+function photoEntries() {
+  return (plant.growthEntries ?? []).filter((entry) => entry.photo)
+    .sort((first, second) => first.date.localeCompare(second.date) || String(first.id).localeCompare(String(second.id)))
+}
+
+function entryLabel(entry) {
+  const height = entry.height != null ? ` · ${entry.height}cm` : ''
+  return `${entry.date}${height}`
+}
+
+function compareDifference(before, after) {
+  const days = Math.round((Date.parse(after.date) - Date.parse(before.date)) / 86_400_000)
+  const parts = [days === 0 ? '같은 날 기록' : `${Math.abs(days)}일 ${days > 0 ? '동안' : '차이'}`]
+  for (const [field, label, unit] of metrics) {
+    if (before[field] == null || after[field] == null) continue
+    const change = Math.round((after[field] - before[field]) * 10) / 10
+    parts.push(`${label} ${before[field]} → ${after[field]}${unit} (${change > 0 ? '+' : ''}${change}${unit})`)
+  }
+  return parts.join(' · ')
+}
+
+function compareFigure(url, entry, caption) {
+  const figure = document.createElement('figure')
+  const image = document.createElement('img')
+  image.src = url
+  image.alt = `${entry.date} 성장 사진`
+  const label = document.createElement('figcaption')
+  label.textContent = `${caption} · ${entry.date}`
+  figure.append(image, label)
+  return figure
+}
+
+function compareSlider(beforeUrl, afterUrl, before, after) {
+  const wrap = document.createElement('div')
+  wrap.className = 'compare-slider'
+  const base = document.createElement('img')
+  base.src = afterUrl
+  base.alt = `${after.date} 성장 사진 (이후)`
+  const overlay = document.createElement('img')
+  overlay.src = beforeUrl
+  overlay.alt = `${before.date} 성장 사진 (이전)`
+  overlay.className = 'compare-overlay'
+  const line = document.createElement('span')
+  line.className = 'compare-line'
+  line.setAttribute('aria-hidden', 'true')
+  const tags = document.createElement('div')
+  tags.className = 'compare-tags'
+  tags.setAttribute('aria-hidden', 'true')
+  const left = document.createElement('span')
+  left.textContent = `이전 ${before.date}`
+  const right = document.createElement('span')
+  right.textContent = `이후 ${after.date}`
+  tags.append(left, right)
+  const range = document.createElement('input')
+  range.type = 'range'
+  range.min = '0'
+  range.max = '100'
+  range.value = '50'
+  range.id = 'compare-range'
+  range.setAttribute('aria-label', '이전 사진이 보이는 비율')
+  const update = () => {
+    overlay.style.clipPath = `inset(0 ${100 - range.value}% 0 0)`
+    line.style.left = `${range.value}%`
+    range.setAttribute('aria-valuetext', `이전 사진 ${range.value}%`)
+  }
+  range.addEventListener('input', update)
+  update()
+  wrap.append(base, overlay, line, tags)
+  const holder = document.createElement('div')
+  holder.append(wrap, range)
+  return holder
+}
+
+async function renderCompare() {
+  const entries = photoEntries()
+  const stage = $('#compare-stage')
+  $('#compare-empty').hidden = entries.length >= 2
+  $('#compare-controls').hidden = entries.length < 2
+  if (entries.length < 2) {
+    compareKey = ''
+    for (const url of compareUrls) URL.revokeObjectURL(url)
+    compareUrls = []
+    stage.replaceChildren()
+    $('#compare-diff').textContent = ''
+    return
+  }
+  const ids = entries.map(({ id }) => id)
+  const options = entries.map((entry) => [entry.id, entryLabel(entry)])
+  const optionKey = JSON.stringify(options)
+  for (const select of [compareBefore, compareAfter]) {
+    if (select.dataset.options === optionKey) continue
+    const current = select.value
+    select.replaceChildren(...options.map(([id, label]) => new Option(label, id)))
+    select.dataset.options = optionKey
+    select.value = ids.includes(current) ? current : ''
+  }
+  if (!compareBefore.value) compareBefore.value = ids[0]
+  if (!compareAfter.value || (compareAfter.value === compareBefore.value && ids.length > 1)) {
+    compareAfter.value = ids.at(-1) === compareBefore.value ? ids.at(-2) : ids.at(-1)
+  }
+  const before = entries.find(({ id }) => id === compareBefore.value)
+  const after = entries.find(({ id }) => id === compareAfter.value)
+  const mode = document.querySelector('[name=compare-mode]:checked')?.value ?? 'side'
+  $('#compare-diff').textContent = compareDifference(before, after)
+  const key = `${plant.id}|${before.id}|${after.id}|${mode}`
+  if (key === compareKey) return
+  compareKey = key
+  const version = ++compareVersion
+  const owner = plant.id
+  const blobs = await Promise.all([before, after].map((entry) => readPhoto(growthPhotoId(owner, entry.id)).catch(() => null)))
+  if (version !== compareVersion) return
+  for (const url of compareUrls) URL.revokeObjectURL(url)
+  compareUrls = []
+  if (blobs.some((blob) => !blob)) {
+    stage.textContent = '사진을 불러올 수 없습니다.'
+    compareKey = ''
+    return
+  }
+  const [beforeUrl, afterUrl] = blobs.map((blob) => URL.createObjectURL(blob))
+  compareUrls.push(beforeUrl, afterUrl)
+  stage.dataset.mode = mode
+  stage.replaceChildren(mode === 'slider'
+    ? compareSlider(beforeUrl, afterUrl, before, after)
+    : compareFigure(beforeUrl, before, '이전'), ...(mode === 'slider' ? [] : [compareFigure(afterUrl, after, '이후')]))
+}
+
+for (const input of [compareBefore, compareAfter, ...document.querySelectorAll('[name=compare-mode]')]) {
+  input.addEventListener('change', () => { if (plant) renderCompare() })
+}
+
 function render() {
+  renderCompare()
   const version = ++renderVersion
   for (const url of urls) URL.revokeObjectURL(url)
   urls = []
@@ -213,6 +351,9 @@ export function showGrowth(next, currentDate, onSave, reset = false) {
   today = currentDate
   persist = onSave
   if (newPlant) {
+    compareBefore.value = ''
+    compareAfter.value = ''
+    compareKey = ''
     reportMonth.value = today.slice(0, 7)
     reportMonth.max = reportMonth.value
     $('#growth-metric').value = 'height'
