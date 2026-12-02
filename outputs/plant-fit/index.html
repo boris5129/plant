@@ -393,7 +393,10 @@
         <button class="secondary" id="close" type="button">닫기</button>
       </div>
       <label id="choose-plant">식물 이름<select id="plant-picker" required></select></label>
-      <label id="manual-name" hidden>식물 이름 직접 입력<input name="name" maxlength="120"></label>
+      <div id="manual-name" class="name-combo" hidden>
+        <label>식물 이름 직접 입력<input name="name" maxlength="120" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="name-suggestions" placeholder="예: 몬스테라, ㅁㅅㅌ"></label>
+        <ul id="name-suggestions" class="name-suggestions" role="listbox" aria-label="도감에서 찾은 식물" hidden></ul>
+      </div>
       <input name="scientific" type="hidden">
       <input name="guideId" type="hidden">
       <label>화분 별명<input name="nickname" maxlength="120"></label>

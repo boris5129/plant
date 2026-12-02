@@ -216,3 +216,57 @@ export function plantUrl(base, id) {
     return ''
   }
 }
+
+// 식물 이름 직접 입력 · 도감 자동완성: 한글 이름(부분 입력, 초성 "ㅁㅅㅌ"), 별칭, 학명으로 찾습니다.
+const initials = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'
+
+export function normalize(value) {
+  return String(value ?? '').normalize('NFC').toLocaleLowerCase().replace(/\s+/g, '')
+}
+
+export function chosung(value) {
+  return [...normalize(value)].map((char) => {
+    const code = char.charCodeAt(0) - 0xac00
+    return code >= 0 && code < 11172 ? initials[Math.floor(code / 588)] : char
+  }).join('')
+}
+
+const onlyInitials = (query) => /^[ㄱ-ㅎ]+$/.test(query)
+
+function score(entry, query) {
+  const name = normalize(entry.name)
+  if (onlyInitials(query)) {
+    const initialName = chosung(entry.name)
+    if (initialName.startsWith(query)) return 3
+    if (initialName.includes(query)) return 4
+    return chosung(entry.aliases).includes(query) ? 6 : null
+  }
+  if (name === query) return 0
+  if (name.startsWith(query)) return 1
+  if (name.includes(query)) return 2
+  if (normalize(entry.aliases).includes(query)) return 5
+  if (normalize(entry.scientific).includes(query)) return 6
+  return null
+}
+
+// groups: [[key, entries], ...] in priority order. Returns [{ key, entry, value }].
+export function suggestPlants(groups, text, limit = 8) {
+  const query = normalize(text)
+  if (!query) return []
+  const seen = new Set()
+  const matches = []
+  let order = 0
+  for (const [key, entries] of groups) {
+    entries.forEach((entry, index) => {
+      const rank = entry?.name ? score(entry, query) : null
+      const id = normalize(entry?.name)
+      if (rank === null || seen.has(id)) return
+      seen.add(id)
+      matches.push({ key, entry, value: `${key}:${index}`, rank, order: order++ })
+    })
+  }
+  return matches
+    .sort((a, b) => a.rank - b.rank || a.entry.name.length - b.entry.name.length || a.order - b.order)
+    .slice(0, limit)
+    .map(({ key, entry, value }) => ({ key, entry, value }))
+}

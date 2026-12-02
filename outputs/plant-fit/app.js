@@ -10,6 +10,7 @@ import { seasonalTasks, tripLength, tripPhase, vacationPlan, vacationChecklist, 
 import { careTasks, seasonalAlerts, wateringAnalysis, daysBetween } from './insights.js'
 import { pestGuide, pestKinds, causeToPest, pestSafety } from './pests.js'
 import { koreanCities, nearestCity, weatherAlerts, mergeAlerts, forecastSummary, isStale, fetchForecast } from './weather.js'
+import { suggestPlants } from './extras.js'
 import { beginnerInfo, toxicitySource, waterNeed, soilMethod, soilStates, wateringBasics, firstMonthSteps, plantDay, symptoms, diagnose, recommendQuestions, recommendPlants } from './beginner.js'
 
 const $ = (selector) => document.querySelector(selector)
@@ -1939,7 +1940,87 @@ picker.addEventListener('change', () => {
   const entries = { upload: uploaded, indoor: indoorPlants, catalog: corePlants, extended: extraPlants, original: originals }
   setPlantDefaults(entries[group]?.[index] ?? {})
   $('#manual-name').hidden = group !== 'manual'
+  hideNameSuggestions()
   if (group === 'manual') form.elements.namedItem('name').focus()
+})
+
+const nameInput = form.elements.namedItem('name')
+const nameSuggestions = $('#name-suggestions')
+let nameMatches = []
+let activeSuggestion = -1
+
+function hideNameSuggestions() {
+  nameMatches = []
+  activeSuggestion = -1
+  nameSuggestions.hidden = true
+  nameSuggestions.replaceChildren()
+  nameInput.setAttribute('aria-expanded', 'false')
+  nameInput.removeAttribute('aria-activedescendant')
+}
+
+function highlightSuggestion(index) {
+  activeSuggestion = index
+  nameSuggestions.querySelectorAll('[role=option]').forEach((item, position) => {
+    item.setAttribute('aria-selected', String(position === index))
+    if (position === index) item.scrollIntoView({ block: 'nearest' })
+  })
+  if (index >= 0) nameInput.setAttribute('aria-activedescendant', `name-suggestion-${index}`)
+  else nameInput.removeAttribute('aria-activedescendant')
+}
+
+function chooseSuggestion(match) {
+  hideNameSuggestions()
+  picker.value = match.value
+  setPlantDefaults(match.entry)
+  $('#manual-name').hidden = true
+  $('#form-error').textContent = ''
+  picker.focus()
+}
+
+const suggestionGroupLabels = { upload: '엑셀', indoor: '실내 반려식물', catalog: '초기 도감', extended: '국내 식물', original: '첨부 관리표' }
+
+function showNameSuggestions() {
+  if (editingId || picker.value !== 'manual') return hideNameSuggestions()
+  nameMatches = suggestPlants([['upload', uploaded], ['indoor', indoorPlants], ['catalog', corePlants], ['extended', extraPlants], ['original', originals]], nameInput.value)
+  if (!nameMatches.length) return hideNameSuggestions()
+  nameSuggestions.replaceChildren(...nameMatches.map((match, index) => {
+    const item = document.createElement('li')
+    item.id = `name-suggestion-${index}`
+    item.setAttribute('role', 'option')
+    item.setAttribute('aria-selected', 'false')
+    const name = document.createElement('strong')
+    name.textContent = match.entry.name
+    const detail = document.createElement('span')
+    detail.textContent = [match.entry.scientific, suggestionGroupLabels[match.key]].filter(Boolean).join(' · ')
+    item.append(name, detail)
+    // pointerdown keeps the input focused so the tap is not lost to blur on phones.
+    item.addEventListener('pointerdown', (event) => event.preventDefault())
+    item.addEventListener('click', () => chooseSuggestion(match))
+    return item
+  }))
+  nameSuggestions.hidden = false
+  nameInput.setAttribute('aria-expanded', 'true')
+  highlightSuggestion(-1)
+}
+
+nameInput.addEventListener('input', showNameSuggestions)
+nameInput.addEventListener('focus', showNameSuggestions)
+nameInput.addEventListener('blur', () => setTimeout(hideNameSuggestions, 150))
+nameInput.addEventListener('keydown', (event) => {
+  if (nameSuggestions.hidden || !nameMatches.length) return
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault()
+    const step = event.key === 'ArrowDown' ? 1 : -1
+    const total = nameMatches.length + 1
+    highlightSuggestion(((activeSuggestion + 1 + step + total) % total) - 1)
+  } else if (event.key === 'Enter' && activeSuggestion >= 0) {
+    event.preventDefault()
+    chooseSuggestion(nameMatches[activeSuggestion])
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    hideNameSuggestions()
+  }
 })
 
 form.addEventListener('submit', (event) => {
