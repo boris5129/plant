@@ -9,12 +9,16 @@ import { basicCare, carePlans, datesFor as routineDates, nextCareDate, setComple
 import { seasonalTasks, tripLength, tripPhase, vacationPlan, vacationChecklist, badges as diaryBadges, buyingGuide, buyingTips, plantUrl } from './extras.js'
 import { careTasks, seasonalAlerts, wateringAnalysis, daysBetween } from './insights.js'
 import { pestGuide, pestKinds, causeToPest, pestSafety } from './pests.js'
+import { koreanCities, nearestCity, weatherAlerts, mergeAlerts, forecastSummary, isStale, fetchForecast } from './weather.js'
 import { beginnerInfo, toxicitySource, waterNeed, soilMethod, soilStates, wateringBasics, firstMonthSteps, plantDay, symptoms, diagnose, recommendQuestions, recommendPlants } from './beginner.js'
 
 const $ = (selector) => document.querySelector(selector)
 const key = 'plant-fit.plants.v1'
 const workbookKey = 'plant-fit.workbook.v1'
 const hiddenAlertsKey = 'plant-fit.hidden-alerts.v1'
+const themeKey = 'plant-fit.theme.v1'
+const weatherPlaceKey = 'plant-fit.weather-place.v1'
+const weatherCacheKey = 'plant-fit.weather-cache.v1'
 const editor = $('#editor')
 const form = $('#plant-form')
 const picker = $('#plant-picker')
@@ -1081,6 +1085,7 @@ function openOwnedDetail(plant) {
   renderWateringCheck(plant, recommend?.profile)
   renderSeasonTasks(plant)
   renderPlantSeason(plant)
+  renderWeatherFill()
   renderWaterAnalysis(plant, recommend?.profile)
   $('#open-label').onclick = () => {
     labelOnly = plant.id
@@ -1454,8 +1459,17 @@ function renderHome() {
   $('#week-list').replaceChildren(...week.map(taskRow))
   const hidden = readHiddenAlerts()
   const grouped = new Map()
+  const weatherGrouped = new Map()
   for (const plant of saved) {
-    for (const alert of seasonalAlerts(plant, today, labelForPlace(plant.actualPlace))) {
+    for (const alert of plantWeatherAlerts(plant)) {
+      const key = `${alert.id}|${alert.text}`
+      if (!weatherGrouped.has(key)) weatherGrouped.set(key, { alert, plants: [] })
+      weatherGrouped.get(key).plants.push(plant)
+    }
+  }
+  renderWeather([...weatherGrouped.values()].sort((a, b) => (a.alert.level === 'warn' ? 0 : 1) - (b.alert.level === 'warn' ? 0 : 1)))
+  for (const plant of saved) {
+    for (const alert of plantAlerts(plant).filter((entry) => !entry.weather)) {
       if (hidden[`${alert.id}:${today.slice(0, 7)}`]) continue
       const key = `${alert.id}|${alert.text}`
       if (!grouped.has(key)) grouped.set(key, { alert, plants: [] })
@@ -1468,9 +1482,155 @@ function renderHome() {
 }
 
 function renderPlantSeason(plant) {
-  const alerts = seasonalAlerts(plant, today, labelForPlace(plant.actualPlace))
+  const alerts = plantAlerts(plant)
   $('#plant-season-card').hidden = !alerts.length
   $('#plant-season-alerts').replaceChildren(...alerts.map((alert) => alertItem(alert, null, false)))
+}
+
+// 날씨 알림 (Open-Meteo). 지역을 고른 경우에만 인터넷에서 예보를 받습니다.
+function readStored(name) {
+  try { return JSON.parse(localStorage.getItem(name) ?? 'null') } catch { return null }
+}
+function writeStored(name, value) {
+  try {
+    if (value == null) localStorage.removeItem(name)
+    else localStorage.setItem(name, JSON.stringify(value))
+  } catch { /* 저장할 수 없으면 이번 화면에서만 사용 */ }
+}
+let weatherPlace = readStored(weatherPlaceKey)
+let forecast = readStored(weatherCacheKey)
+if (forecast && weatherPlace && forecast.place !== weatherPlace.name) forecast = null
+let weatherLoading = false
+let weatherError = ''
+
+function plantWeatherAlerts(plant) {
+  return weatherPlace && forecast ? weatherAlerts(plant, forecast, labelForPlace(plant.actualPlace), today) : []
+}
+function plantAlerts(plant) {
+  return mergeAlerts(seasonalAlerts(plant, today, labelForPlace(plant.actualPlace)), plantWeatherAlerts(plant))
+}
+
+const weatherCity = $('#weather-city')
+weatherCity.append(...koreanCities.map((city) => new Option(city.name, city.name)))
+const timeFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+
+function renderWeather(groups) {
+  const ready = Boolean(weatherPlace)
+  $('#weather-setup').hidden = ready
+  $('#weather-change').hidden = !ready
+  if (ready) weatherCity.value = koreanCities.some((city) => city.name === weatherPlace.name) ? weatherPlace.name : ''
+  const lines = []
+  if (ready && forecast) {
+    lines.push(`${weatherPlace.label ?? weatherPlace.name} · ${forecastSummary(forecast, today)}`)
+    lines.push(`${timeFormat.format(new Date(forecast.fetchedAt))} 기준${isStale(forecast) ? ' (예전 예보)' : ''}`)
+  } else if (ready) lines.push(`${weatherPlace.label ?? weatherPlace.name} · ${weatherLoading ? '날씨를 받아오는 중이에요…' : '아직 날씨를 받지 못했어요.'}`)
+  if (weatherError) lines.push(weatherError)
+  if (ready && forecast && !groups.length && !weatherLoading) lines.push(saved.length ? '오늘 날씨로는 따로 챙길 일이 없어요.' : '식물을 추가하면 화분 자리에 맞춰 알려 드려요.')
+  $('#weather-summary').textContent = lines.join(' · ')
+  $('#weather-list').replaceChildren(...groups.map(({ alert, plants }) => alertItem(alert, plants, false)))
+}
+
+async function refreshWeather(force = false) {
+  if (!weatherPlace || weatherLoading) return
+  if (!force && forecast && !isStale(forecast)) return
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    weatherError = forecast ? '인터넷에 연결되어 있지 않아 마지막 예보를 보여 드려요.' : '인터넷에 연결되면 날씨를 받아올게요.'
+    renderHome()
+    return
+  }
+  weatherLoading = true
+  weatherError = ''
+  renderHome()
+  const place = weatherPlace
+  try {
+    const next = await fetchForecast(place)
+    if (place !== weatherPlace) return
+    forecast = { ...next, place: place.name }
+    writeStored(weatherCacheKey, forecast)
+  } catch {
+    if (place === weatherPlace) weatherError = forecast ? '날씨를 새로 받지 못해 마지막 예보를 보여 드려요.' : '날씨를 받지 못했어요. 인터넷 연결을 확인해 주세요.'
+  } finally {
+    weatherLoading = false
+    renderHome()
+    if ($('#owned-detail').open) {
+      const plant = saved.find((entry) => entry.id === detailPlantId)
+      if (plant) { renderPlantSeason(plant); renderWeatherFill() }
+    }
+  }
+}
+
+function chooseWeatherPlace(place) {
+  weatherPlace = place
+  writeStored(weatherPlaceKey, place)
+  forecast = null
+  writeStored(weatherCacheKey, null)
+  weatherError = ''
+  refreshWeather(true)
+}
+
+weatherCity.addEventListener('change', () => {
+  const city = koreanCities.find((entry) => entry.name === weatherCity.value)
+  if (city) chooseWeatherPlace({ name: city.name, lat: city.lat, lon: city.lon })
+})
+$('#weather-change').addEventListener('click', () => {
+  $('#weather-setup').hidden = false
+  $('#weather-change').hidden = true
+  weatherCity.focus()
+})
+$('#weather-locate').addEventListener('click', () => {
+  const show = (message) => { weatherError = message; renderHome() }
+  if (!navigator.geolocation) return show('이 브라우저에서는 위치를 찾을 수 없어요. 목록에서 지역을 골라 주세요.')
+  show('현재 위치를 찾는 중이에요…')
+  navigator.geolocation.getCurrentPosition((position) => {
+    const { latitude: lat, longitude: lon } = position.coords
+    const city = nearestCity(lat, lon)
+    chooseWeatherPlace({ name: city.name, label: `현재 위치(${city.name} 근처)`, lat, lon })
+  }, () => show('위치를 확인하지 못했어요. 파일로 열었거나 위치 권한이 꺼져 있으면 목록에서 지역을 골라 주세요.'),
+  { timeout: 10_000, maximumAge: 3_600_000 })
+})
+window.addEventListener('online', () => refreshWeather())
+
+function renderWeatherFill() {
+  const fill = $('#environment-weather')
+  const day = forecast?.days?.find((entry) => entry.date === today) ?? forecast?.days?.[0]
+  fill.hidden = !(weatherPlace && day && day.min != null)
+  fill.onclick = () => {
+    const next = forecast.days[forecast.days.indexOf(day) + 1]
+    const low = Math.min(day.min, next?.min ?? day.min)
+    $('#environment-temperature').value = String(Math.round(low * 2) / 2)
+    $('#environment-temperature').focus()
+  }
+}
+
+// 어두운 화면: 기기 설정을 따르는 '자동'이 기본이고, 버튼으로 어둡게·밝게를 고를 수 있습니다.
+const themeLabels = { auto: '🌓 화면 자동', dark: '🌙 어두운 화면', light: '☀️ 밝은 화면' }
+const themeOrder = ['auto', 'dark', 'light']
+function applyTheme(theme) {
+  if (theme === 'dark' || theme === 'light') document.documentElement.dataset.theme = theme
+  else delete document.documentElement.dataset.theme
+  const toggle = $('#theme-toggle')
+  toggle.textContent = themeLabels[theme] ?? themeLabels.auto
+  toggle.setAttribute('aria-label', `화면 밝기: ${(themeLabels[theme] ?? themeLabels.auto).slice(2).trim()}. 눌러서 바꾸기`)
+  const dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0f1412' : '#12613c')
+}
+let theme = 'auto'
+try { theme = localStorage.getItem(themeKey) || 'auto' } catch { /* 기본값 사용 */ }
+applyTheme(theme)
+$('#theme-toggle').addEventListener('click', () => {
+  theme = themeOrder[(themeOrder.indexOf(theme) + 1) % themeOrder.length]
+  try {
+    if (theme === 'auto') localStorage.removeItem(themeKey)
+    else localStorage.setItem(themeKey, theme)
+  } catch { /* 저장할 수 없으면 이번 화면에서만 적용 */ }
+  applyTheme(theme)
+  redrawCharts()
+})
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { applyTheme(theme); redrawCharts() })
+function redrawCharts() {
+  if (!$('#owned-detail').open) return
+  const plant = saved.find((entry) => entry.id === detailPlantId)
+  if (plant) openOwnedDetail(plant)
 }
 
 // 4. 병해충 도감
@@ -2004,6 +2164,7 @@ function refreshToday() {
 }
 setInterval(refreshToday, 30_000)
 document.addEventListener('visibilitychange', refreshToday)
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshWeather() })
 for (const selector of ['#source', '#category', '#season', '#search']) {
   $(selector).addEventListener('input', () => {
     catalogPage = 1
@@ -2069,3 +2230,4 @@ renderDiary()
 renderVacationBanner()
 if (uploaded.length) updateImportStatus()
 showPage()
+refreshWeather()
