@@ -12,9 +12,21 @@ import { seasonalTasks, tripPhase, vacationPlan, badges, streaks, plantUrl, buyi
 import { careTasks, seasonalAlerts, wateringAnalysis } from './insights.js'
 import { pestGuide, causeToPest } from './pests.js'
 import { weatherAlerts, mergeAlerts, exposureFor, parseForecast, forecastSummary, nearestCity, isStale } from './weather.js'
+import { suggestPlants, chosung } from './extras.js'
 import { beginnerInfo, diagnose, recommendPlants, symptoms, waterNeed, firstMonthSteps } from './beginner.js'
 
 assert.equal(plants.length, 20)
+{
+  const groups = [['indoor', indoorPlants], ['catalog', plants]]
+  assert.equal(chosung('몬스테라'), 'ㅁㅅㅌㄹ')
+  assert.equal(suggestPlants(groups, '몬')[0].entry.name, '몬스테라')
+  assert.equal(suggestPlants(groups, 'ㅁㅅㅌ')[0].entry.name, '몬스테라')
+  assert.equal(suggestPlants(groups, 'monstera')[0].entry.name, '몬스테라')
+  assert(suggestPlants(groups, '고무').every(({ entry }) => entry.name.includes('고무')))
+  assert(suggestPlants(groups, '고무').length > 1)
+  assert.deepEqual(suggestPlants(groups, ''), [])
+  assert.equal(new Set(suggestPlants(groups, '나무').map(({ entry }) => entry.name)).size, suggestPlants(groups, '나무').length)
+}
 assert.equal(new Set(plants.map((plant) => plant.id)).size, 20)
 assert(indoorPlants.length > 100 && indoorPlants.length < 207)
 assert.deepEqual(indoorPlants.slice(0, 3).map(({ name }) => name), ['몬스테라', '스킨답서스', '산세베리아'])
@@ -183,7 +195,17 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
     await page.locator('nav a[href="#collection"]').click()
     await page.locator('#create').click()
     await page.locator('#plant-picker').selectOption('manual')
+    await page.locator('[name=name]').fill('ㅁㅅㅌ')
+    await page.locator('#name-suggestions [role=option]').first().waitFor({ state: 'visible' })
+    assert.match(await page.locator('#name-suggestions').innerText(), /몬스테라/)
+    await page.locator('#name-suggestions [role=option]').first().click()
+    assert.equal(await page.locator('[name=name]').inputValue(), '몬스테라')
+    assert.equal(await page.locator('#manual-name').isVisible(), false)
+    assert.match(await page.locator('#plant-picker option:checked').innerText(), /몬스테라/)
+    assert.match(await page.locator('[name=scientific]').inputValue(), /Monstera/)
+    await page.locator('#plant-picker').selectOption('manual')
     await page.locator('[name=name]').fill('직접 추가 테스트')
+    assert.equal(await page.locator('#name-suggestions').isVisible(), false)
     assert.equal(await page.locator('[name=nextCareDate]').count(), 0)
     await page.locator('[name=registeredDate]').fill('2000-01-01')
     await page.locator('#care-plan-editor summary').click()

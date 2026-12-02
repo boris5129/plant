@@ -454,3 +454,10 @@ summary { cursor: pointer; color: var(--green); font-weight: 700; }
 #environment-weather { margin: 8px 0 0; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .weather-board { --info-line: #24425a; --info-tint: #111c24; } }
 :root[data-theme="dark"] .weather-board { --info-line: #24425a; --info-tint: #111c24; }
+
+/* 식물 이름 직접 입력 · 도감 자동완성 */
+.name-combo { display: grid; gap: 4px; }
+.name-suggestions { list-style: none; margin: 0; padding: 4px; max-height: 264px; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border: 1px solid var(--field-border); border-radius: 8px; box-shadow: 0 6px 18px rgb(0 0 0 / .12); }
+.name-suggestions [role=option] { display: grid; gap: 2px; min-height: 44px; padding: 8px 10px; border-radius: 6px; cursor: pointer; color: var(--ink); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.name-suggestions [role=option] span { color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
+.name-suggestions [role=option]:hover, .name-suggestions [role=option][aria-selected=true] { background: var(--accent-soft); }
