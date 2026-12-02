@@ -36,7 +36,8 @@ Windows에서 `PlantFit.exe`를 더블클릭하면 기본 브라우저에서 `ht
 - **엑셀 양식 → 데이터 백업**에서 내 식물, 관리 완료 기록, 성장 기록을 엑셀 파일 하나로 내려받습니다. 마지막 시트에는 나중에 복원할 수 있도록 원본 데이터가 들어 있습니다. 사진 파일은 포함되지 않습니다.
 - 채운 양식을 올리면 식물 추가의 이름 선택 목록에 반영되고, 선택한 행의 관리 코드가 기본값으로 입력됩니다. 학명은 비워 두거나 열을 삭제할 수 있습니다. 다시 올리면 가져온 선택 목록이 갱신됩니다. 이미 등록한 화분은 유지됩니다.
 - 화분 상세 대시보드에는 현재 상태, 관리, 성장, 관리조건, 계절·환경 탭이 있습니다. 계절·환경 탭에서 봄·여름·가을·겨울 기본 관리, 냉해 참고 온도, 토양 건조 민감도, 건조한 공기 민감도를 확인합니다. 온도·습도·흙 상태를 입력하면 보호 장소나 물주기 조치를 제안하고 입력값을 브라우저에 저장합니다.
-- 현재 최저기온과 습도는 직접 입력합니다. 실시간 날씨 연동은 아직 없습니다. 온실 이동은 저온 또는 습도 조절이 필요한 때에만 안내하며, 흙이 말랐다는 이유만으로 온실 이동을 권하지 않습니다. 온실도 실제 야간 온도와 습도를 확인해야 합니다.
+- **날씨 알림**: 내 식물 화면에서 지역(국내 34개 도시)을 고르거나 **현재 위치로 찾기**를 누르면 [Open-Meteo](https://open-meteo.com/) 무료 예보(키 없음)를 받아 오늘·내일의 한파, 폭염, 비, 강풍, 비 오는 날이 이어지는 때를 화분 자리와 식물 유형에 맞춰 알려 줍니다. 예: 베란다 화분은 바깥 최저기온보다 약 6°C, 창가는 약 12°C 따뜻하다고 보수적으로 추정해 식물의 냉해 기준보다 낮으면 "실내로 들여놓으세요"라고 안내합니다. 비·강풍은 바깥(실외·옥상·마당·테라스 등) 화분에만 알립니다. 날씨 알림이 더 구체적인 계절 알림(베란다 동해, 창가 냉해, 베란다 고온, 장마)을 대신합니다. 예보는 2시간마다 새로 받고, 인터넷이 없거나 파일로 열어 위치를 쓸 수 없으면 마지막 예보나 지역 목록을 사용합니다. 지역을 고르지 않으면 인터넷에 접속하지 않습니다. 계절·환경 탭의 **날씨 예보로 기온 채우기**로 예상 최저 기온을 채울 수 있습니다. 습도는 실내와 바깥이 달라 직접 입력합니다.
+- **어두운 화면**: 기본은 휴대폰·PC 설정을 따르고, 오른쪽 위 버튼으로 자동 → 어두운 화면 → 밝은 화면을 고를 수 있습니다. 고른 값은 이 브라우저에 저장됩니다. QR 라벨 인쇄는 항상 흰 바탕으로 나옵니다. 온실 이동은 저온 또는 습도 조절이 필요한 때에만 안내하며, 흙이 말랐다는 이유만으로 온실 이동을 권하지 않습니다. 온실도 실제 야간 온도와 습도를 확인해야 합니다.
 - 기본 환경 기준은 식물 유형을 묶어 만든 참고값이며 일부 식물은 개별 생육 특성을 반영했습니다. 품종·화분 크기·지역·실내 위치에 따라 달라질 수 있습니다. 국내에서 많이 키우는 식물의 공식 순위 자료는 확인되지 않아, 추가 100종은 순위가 아닌 가정 재배용 도감 목록입니다.
 - 관리 기본값과 계절 기준 참고 자료: [농촌진흥청 겨울철 관엽식물 관리](https://www.rda.go.kr/middlePopOpenPopNongsaroDBView.do?no=1613), [농사로 물관리](https://www.nongsaro.go.kr/portal/ps/psz/psza/contentMain.ps?menuId=PS04108), [농사로 실내식물 도감](https://www.nongsaro.go.kr/portal/ps/psz/psza/contentMain.ps?menuId=PS00376).
 
@@ -50,9 +51,9 @@ Windows에서는 `Open-PlantFit.cmd`를 더블클릭하면 로컬 서버를 시�
 
 ```powershell
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-& $compiler /nologo /target:exe /optimize+ /out:PlantFit.exe /resource:index.html /resource:app.js /resource:catalog.js /resource:plant-climate.js /resource:indoor-reference.js /resource:backup.js /resource:original-data.js /resource:style.css /resource:plant-fit-template.xlsx /resource:workbook.js /resource:photos.js /resource:growth.js /resource:care.js /resource:beginner.js /resource:extras.js /resource:insights.js /resource:pests.js /resource:qrcode.js /resource:jszip.min.js /resource:JSZip-LICENSE.markdown Launcher.cs
+& $compiler /nologo /target:exe /optimize+ /out:PlantFit.exe /resource:index.html /resource:app.js /resource:catalog.js /resource:plant-climate.js /resource:indoor-reference.js /resource:backup.js /resource:original-data.js /resource:style.css /resource:plant-fit-template.xlsx /resource:workbook.js /resource:photos.js /resource:growth.js /resource:care.js /resource:beginner.js /resource:extras.js /resource:insights.js /resource:pests.js /resource:weather.js /resource:qrcode.js /resource:jszip.min.js /resource:JSZip-LICENSE.markdown Launcher.cs
 ```
 
-서버는 `plant-climate.js`, `indoor-reference.js`, `backup.js`, `beginner.js`, `extras.js`, `insights.js`, `pests.js`, `qrcode.js`도 제공해야 합니다. `PlantFit.exe`를 다시 빌드할 때 이 파일들을 리소스에 포함하세요.
+서버는 `plant-climate.js`, `indoor-reference.js`, `backup.js`, `beginner.js`, `extras.js`, `insights.js`, `pests.js`, `weather.js`, `qrcode.js`도 제공해야 합니다. `PlantFit.exe`를 다시 빌드할 때 이 파일들을 리소스에 포함하세요.
 
-현재 버전은 사진과 기록을 브라우저에 저장합니다. 계정과 서버 DB, 백업 파일에서 복원, 기상 연동과 연간 성장 분석은 후속 단계입니다.
+현재 버전은 사진과 기록을 브라우저에 저장합니다. 계정과 서버 DB, 백업 파일에서 복원, 연간 성장 분석은 후속 단계입니다.

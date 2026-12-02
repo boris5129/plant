@@ -11,6 +11,7 @@ import { backupSheets, buildBackupWorkbook } from './backup.js'
 import { seasonalTasks, tripPhase, vacationPlan, badges, streaks, plantUrl, buyingGuide } from './extras.js'
 import { careTasks, seasonalAlerts, wateringAnalysis } from './insights.js'
 import { pestGuide, causeToPest } from './pests.js'
+import { weatherAlerts, mergeAlerts, exposureFor, parseForecast, forecastSummary, nearestCity, isStale } from './weather.js'
 import { beginnerInfo, diagnose, recommendPlants, symptoms, waterNeed, firstMonthSteps } from './beginner.js'
 
 assert.equal(plants.length, 20)
@@ -117,6 +118,30 @@ assert.equal(JSON.parse(backupRaw.slice(1).map(([value]) => value).join('')).pla
   assert.equal(plantUrl('https://plantfit.example/app/', 'a b'), 'https://plantfit.example/app/#plant/a%20b')
   assert.equal(plantUrl('file:///C:/PlantFit.html', 'a'), '')
   assert(buyingGuide.flatMap(([, items]) => items).length >= 10)
+}
+{
+  const monstera = indoorPlants.find(({ name }) => name === '몬스테라')
+  const cactus = { name: '선인장', type: '다육·선인장' }
+  const json = { current: { temperature_2m: -3, relative_humidity_2m: 40 }, daily: { time: ['2026-12-02', '2026-12-03', '2026-12-04'],
+    temperature_2m_min: [-2, -9, -4], temperature_2m_max: [5, 0, 3], precipitation_sum: [0, 0, 12], precipitation_probability_max: [10, 0, 80], wind_gusts_10m_max: [8, 16, 5] } }
+  const cold = parseForecast(json, '2026-12-02T08:00:00Z')
+  assert.deepEqual(['베란다-선반(벽쪽)', '베란다-온실', '거실 창가', '옥상', '실내-식물등', '실내-온실'].map(exposureFor), ['veranda', 'greenhouse', 'window', 'outside', 'indoor', 'indoor'])
+  const veranda = weatherAlerts(monstera, cold, '베란다-선반(벽쪽)', '2026-12-02')
+  assert.deepEqual(veranda.map(({ id }) => id), ['weather-cold'])
+  assert.match(veranda[0].text, /내일 아침 최저 -9°C[\s\S]*베란다는 대략 -3°C[\s\S]*실내로 들여놓으세요/)
+  assert.deepEqual(weatherAlerts(monstera, cold, '실내-식물등', '2026-12-02'), [])
+  assert.deepEqual(weatherAlerts(monstera, cold, '옥상', '2026-12-02').map(({ id }) => id), ['weather-cold', 'weather-wind'])
+  const merged = mergeAlerts(seasonalAlerts(monstera, '2026-12-02', '베란다-선반(벽쪽)'), veranda).map(({ id }) => id)
+  assert(merged.includes('weather-cold') && !merged.includes('winter-outdoor-frost') && merged.includes('winter-water'))
+  assert.equal(forecastSummary(cold, '2026-12-02'), '오늘 -2° / 5° · 내일 -9° / 0°')
+  const hot = parseForecast({ daily: { time: ['2026-07-20', '2026-07-21', '2026-07-22'], temperature_2m_min: [26, 27, 26], temperature_2m_max: [35, 34, 31],
+    precipitation_sum: [40, 20, 15], precipitation_probability_max: [90, 90, 80], wind_gusts_10m_max: [5, 5, 5] } }, '2026-07-20T00:00:00Z')
+  assert.deepEqual(weatherAlerts(monstera, hot, '테라스', '2026-07-20').map(({ id }) => id), ['weather-heat', 'weather-heavy-rain', 'weather-rainy-spell'])
+  assert.deepEqual(weatherAlerts(cactus, hot, '거실', '2026-07-20').map(({ id }) => id), ['weather-rainy-spell'])
+  assert.deepEqual(weatherAlerts(monstera, { days: [] }, '옥상', '2026-07-20'), [])
+  assert.equal(nearestCity(35.1, 129.0).name, '부산')
+  assert(isStale(cold, Date.parse('2026-12-02T11:00:00Z')) && !isStale(cold, Date.parse('2026-12-02T09:00:00Z')))
+  assert.throws(() => parseForecast({}))
 }
 const standalone = process.env.PLANT_FIT_HTML
 const url = standalone ? pathToFileURL(path.resolve(standalone)).href : `http://127.0.0.1:${process.env.PLANT_FIT_PORT ?? 4187}/`
@@ -492,6 +517,74 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
     assert.doesNotMatch(await reminders.locator('#owned').innerText(), /지지대 확인/)
     console.log('Browser CRUD, download, desktop and mobile checks passed')
   } finally {
+    {
+      // 날씨 알림과 어두운 화면: 날씨 서버는 가짜 응답으로 대신합니다.
+      const seoul = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' })
+      const days = [0, 1, 2].map((offset) => seoul.format(new Date(Date.now() + offset * 86_400_000)))
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+      const page = await context.newPage()
+      const pageErrors = []
+      page.on('pageerror', (error) => pageErrors.push(error.message))
+      const weatherCalls = []
+      await context.route('https://api.open-meteo.com/**', (route) => {
+        weatherCalls.push(route.request().url())
+        return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({
+          current: { temperature_2m: -4, relative_humidity_2m: 45 },
+          daily: { time: days, temperature_2m_min: [-3, -10, -6], temperature_2m_max: [4, -1, 2], precipitation_sum: [0, 0, 0], precipitation_probability_max: [0, 10, 0], wind_gusts_10m_max: [6, 9, 5] } }) })
+      })
+      await context.addInitScript(([plant]) => {
+        if (!localStorage.getItem('plant-fit.plants.v1')) localStorage.setItem('plant-fit.plants.v1', JSON.stringify([plant]))
+      }, [{ id: 'weather-qa', name: '몬스테라', nickname: '베란다 몬', registeredDate: days[0], actualPlace: 'A' }])
+      await page.goto(url)
+      assert.equal(await page.locator('#weather-setup').isVisible(), true)
+      assert.deepEqual(weatherCalls, [])
+      await page.locator('#weather-city').selectOption('서울')
+      await page.locator('#weather-list .alert-item').first().waitFor()
+      assert.match(await page.locator('#weather-list').innerText(), /한파: 실내로 들여놓으세요[\s\S]*최저 -10°C[\s\S]*베란다 몬/)
+      assert.match(await page.locator('#weather-summary').innerText(), /서울 · 오늘 -3° \/ 4° · 내일 -10° \/ -1°/)
+      assert.doesNotMatch(await page.locator('#season-board').innerText(), /베란다·실외 동해 주의/)
+      assert.equal(await page.locator('#weather-setup').isVisible(), false)
+      assert.equal(weatherCalls.length, 1)
+      assert.match(weatherCalls[0], /latitude=37\.56\d&longitude=126\.978/)
+      await page.reload()
+      await page.locator('#weather-list .alert-item').first().waitFor()
+      assert.equal(weatherCalls.length, 1)
+      await page.getByRole('button', { name: '베란다 몬 관리 상세' }).click()
+      await page.waitForFunction(() => document.querySelector('#plant-season-alerts').textContent.includes('한파: 실내로 들여놓으세요'))
+      await page.locator('#tab-climate').click()
+      await page.locator('#environment-weather').click()
+      assert.equal(await page.locator('#environment-temperature').inputValue(), '-10')
+      await page.goto(`${url}#collection`)
+      const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+      const light = await background()
+      await page.locator('#theme-toggle').click()
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark')
+      const dark = await background()
+      assert.notEqual(dark, light)
+      await page.reload()
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark')
+      assert.equal(await background(), dark)
+      await page.locator('#theme-toggle').click()
+      await page.locator('#theme-toggle').click()
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), undefined)
+      await page.emulateMedia({ colorScheme: 'dark' })
+      assert.equal(await background(), dark)
+      await page.emulateMedia({ colorScheme: 'light' })
+      assert.equal(await background(), light)
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+      await context.route('https://api.open-meteo.com/**', (route) => route.abort())
+      await page.evaluate(() => {
+        const cache = JSON.parse(localStorage.getItem('plant-fit.weather-cache.v1'))
+        cache.fetchedAt = '2000-01-01T00:00:00Z'
+        localStorage.setItem('plant-fit.weather-cache.v1', JSON.stringify(cache))
+      })
+      await page.reload()
+      await page.waitForFunction(() => document.querySelector('#weather-summary').textContent.includes('마지막 예보'))
+      assert.match(await page.locator('#weather-list').innerText(), /한파/)
+      assert.deepEqual(pageErrors, [])
+      await context.close()
+      console.log('Weather alerts, offline fallback and dark mode checks passed')
+    }
     await browser.close()
   }
   if (standalone) {

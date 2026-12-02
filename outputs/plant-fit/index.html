@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PLANT FIT · 식물 관리</title>
+  <script>try { const theme = localStorage.getItem('plant-fit.theme.v1'); if (theme === 'dark' || theme === 'light') document.documentElement.dataset.theme = theme } catch {}</script>
   <link rel="stylesheet" href="./style.css">
   <script defer src="./jszip.min.js"></script>
   <script defer src="./qrcode.js"></script>
@@ -26,6 +27,7 @@
   </aside>
   <main>
     <div class="account-toolbar">
+      <button id="theme-toggle" class="secondary theme-toggle" type="button">🌓 화면 자동</button>
       <a id="account-link" href="#account">로그인</a>
     </div>
     <header>
@@ -66,6 +68,22 @@
         <ul id="today-list" class="task-list"></ul>
         <h3 id="week-title">이번 주 예정</h3>
         <ul id="week-list" class="task-list"></ul>
+      </section>
+      <section id="weather-board" class="weather-board" aria-labelledby="weather-title">
+        <div class="dialog-header">
+          <h2 id="weather-title">날씨 알림</h2>
+          <button id="weather-change" class="secondary small-button" type="button" hidden>지역 바꾸기</button>
+        </div>
+        <p id="weather-summary" class="meta" role="status"></p>
+        <div id="weather-setup" class="weather-setup">
+          <p class="meta">사는 지역을 고르면 한파·폭염·비 예보에 맞춰 "오늘은 베란다 화분을 들여놓으세요" 같은 알림을 보여 드려요.</p>
+          <div class="weather-controls">
+            <label>지역 <select id="weather-city"><option value="">지역 선택</option></select></label>
+            <button id="weather-locate" class="secondary" type="button">현재 위치로 찾기</button>
+          </div>
+        </div>
+        <ul id="weather-list" class="alert-list"></ul>
+        <p id="weather-note" class="meta weather-note">날씨는 Open-Meteo 무료 예보를 사용해요. 인터넷이 없으면 마지막으로 받은 예보를 보여 줘요. 화분 자리 온도는 바깥 기온으로 대략 추정한 값이에요.</p>
       </section>
       <section id="season-board" class="season-board" aria-labelledby="season-board-title" hidden>
         <h2 id="season-board-title">이번 계절 관리 알림</h2>
@@ -356,7 +374,8 @@
       <label>계절 선택<select id="climate-season"><option value="spring">봄</option><option value="summer">여름</option><option value="autumn">가을</option><option value="winter">겨울</option></select></label>
       <p id="climate-season-note"></p>
       <h3>현재 환경으로 관리 추천</h3>
-      <p class="meta">현재 최저 기온·습도·흙 상태를 입력하면 보호 장소나 물주기 조치를 안내합니다. 실시간 날씨는 아직 연결되어 있지 않습니다.</p>
+      <p class="meta">현재 최저 기온·습도·흙 상태를 입력하면 보호 장소나 물주기 조치를 안내합니다. 내 식물 화면에서 지역을 골랐다면 날씨 예보의 최저 기온을 채울 수 있어요.</p>
+      <button id="environment-weather" class="secondary small-button" type="button" hidden>날씨 예보로 기온 채우기</button>
       <div class="environment-inputs">
         <label>예상 최저 기온 (°C)<input id="environment-temperature" type="number" step="0.5" placeholder="예: 8"></label>
         <label>현재 공기 습도 (%)<input id="environment-humidity" type="number" min="0" max="100" step="1" placeholder="예: 35"></label>
