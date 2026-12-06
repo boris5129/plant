@@ -440,7 +440,16 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
     })
     await page.locator('#import-workbook').click()
     await page.waitForFunction(() => !document.querySelector('#import-workbook').disabled)
-    assert.match(await page.locator('#import-status').innerText(), /엑셀 식물 1개/)
+    assert.match(await page.locator('#import-status').innerText(), /엑셀 식물 1개.*내 식물에 1개를 새로 등록/)
+    const importedPlants = () => page.evaluate(() => JSON.parse(localStorage.getItem('plant-fit.plants.v1') ?? '[]')
+      .filter((plant) => plant.name === '가져온 식물'))
+    {
+      const [imported] = await importedPlants()
+      assert.equal((await importedPlants()).length, 1)
+      assert.equal(imported.conditions[0], '1')
+      assert.equal(imported.conditions[12], '1')
+      assert.equal(imported.registeredDate, await page.evaluate(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date())))
+    }
     const filledXml = originalXml.replace(endTag, row + endTag)
     const withoutScientific = filledXml.replace(/<(?:x:)?c\b[^>]*\br="([A-Z])(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/(?:x:)?c>)/g,
       (cell, column, rowNumber) => {
@@ -455,7 +464,11 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
     })
     await page.locator('#import-workbook').click()
     await page.waitForFunction(() => !document.querySelector('#import-workbook').disabled)
-    assert.match(await page.locator('#import-status').innerText(), /엑셀 식물 1개/)
+    assert.match(await page.locator('#import-status').innerText(), /엑셀 식물 1개.*이미 등록된 1개는 그대로/)
+    assert.equal((await importedPlants()).length, 1)
+    await page.locator('nav a[href="#collection"]').click()
+    assert.match(await page.locator('#owned').innerText(), /가져온 식물/)
+    await page.locator('nav a[href="#spreadsheet"]').click()
     await page.locator('#workbook-file').setInputFiles({ name: 'invalid.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('invalid') })
     await page.locator('#import-workbook').click()
     await page.waitForFunction(() => !document.querySelector('#import-workbook').disabled)
