@@ -1788,8 +1788,58 @@ function persist(next, message) {
   $('#message').textContent = message
 }
 
-function updateImportStatus() {
-  $('#import-status').textContent = uploaded.length ? `엑셀 식물 ${uploaded.length}개를 식물 추가에서 선택할 수 있습니다.` : '불러온 엑셀 목록이 없습니다.'
+function updateImportStatus(note = '') {
+  $('#import-status').textContent = uploaded.length
+    ? `엑셀 식물 ${uploaded.length}개를 식물 추가에서 선택할 수 있습니다.${note ? ` ${note}` : ''}`
+    : '불러온 엑셀 목록이 없습니다.'
+}
+
+// Same match rule as openEditor: same name, and scientific names agree when both are given.
+function sameUploadedPlant(a, b) {
+  return searchable(a.name) === searchable(b.name)
+    && (!a.scientific || !b.scientific || searchable(a.scientific) === searchable(b.scientific))
+}
+
+// Build the record the 식물 추가 form would save for an uploaded row left at its defaults.
+function plantFromUpload(entry) {
+  const recommend = findRecommendation(entry)
+  const seasonalLocations = Object.fromEntries(seasons.map((season) => [season, '']))
+  Object.assign(seasonalLocations, seasonalPlacementFor(recommend?.profile))
+  const place = (seasonalLocations[seasonForDate(today)] ?? '').replace(/ · (?:한낮 과열 확인|야간 냉기 피하기).*$/, '')
+  return {
+    id: crypto.randomUUID(),
+    name: entry.name,
+    scientific: entry.scientific ?? '',
+    guideId: '',
+    nickname: '',
+    actualPlace: place ? locationOption(place) : '',
+    lastWateredDate: '',
+    waterDates: [],
+    routineHistory: { water: [] },
+    registeredDate: today,
+    customCare: [],
+    archivedCare: [],
+    ...Object.fromEntries(careFields.map((field) => [field, recommend?.[field] ?? ''])),
+    seasonalLocations,
+    conditions: conditionFields.map((_, index) => entry.conditions?.[index] || null),
+    importedFrom: 'workbook'
+  }
+}
+
+function registerUploaded(entries) {
+  const added = []
+  let existing = 0
+  for (const entry of entries) {
+    if (saved.some((plant) => sameUploadedPlant(plant, entry))) existing += 1
+    else if (!added.some((plant) => sameUploadedPlant(plant, entry))) added.push(plantFromUpload(entry))
+  }
+  const parts = []
+  if (added.length) parts.push(`내 식물에 ${added.length}개를 새로 등록했습니다.`)
+  if (existing) parts.push(`이미 등록된 ${existing}개는 그대로 두었습니다.`)
+  if (!added.length) return parts.join(' ')
+  ownedPage = Math.ceil((saved.length + added.length) / pageSize)
+  persist([...saved, ...added], parts.join(' '))
+  return parts.join(' ')
 }
 
 function populatePicker() {
@@ -2188,7 +2238,13 @@ $('#import-workbook').addEventListener('click', async (event) => {
     localStorage.setItem(workbookKey, JSON.stringify(entries))
     uploaded = entries
     fileInput.value = ''
-    updateImportStatus()
+    let note
+    try {
+      note = registerUploaded(entries)
+    } catch {
+      note = '내 식물에 등록하지 못했습니다. 브라우저 저장소 설정을 확인하세요.'
+    }
+    updateImportStatus(note)
   } catch (error) {
     $('#import-status').textContent = `불러오지 못했습니다. ${error.message || '엑셀 파일을 확인하세요.'}`
   } finally {
