@@ -37,7 +37,7 @@
       <p>실내식물의 빛, 습도와 계절별 물주기 기준을 확인하고 내 식물에 추가하세요.</p>
       <div class="controls">
         <label>목록
-          <select id="source"><option value="indoor">실내 반려식물</option><option value="catalog">초기 도감 · 20종</option><option value="extended">추가 국내 식물 · 100종</option><option value="original">첨부 관리표 · 43개</option></select>
+          <select id="source"><option value="indoor">실내 반려식물</option><option value="all">전체 목록</option><option value="catalog">초기 도감 · 20종</option><option value="extended">추가 국내 식물 · 100종</option><option value="original">첨부 관리표 · 43개</option></select>
         </label>
         <label>식물 검색
           <input id="search" type="search" placeholder="식물 이름">
@@ -47,6 +47,15 @@
           <select id="season"><option value="">계절 선택</option><option>봄</option><option>여름</option><option>가을</option><option>겨울</option></select>
         </label>
       </div>
+      <details id="catalog-filters" class="catalog-filters">
+        <summary>분류 기준으로 고르기 <span id="filter-count" class="filter-count" hidden></span></summary>
+        <p class="meta">난이도, 빛, 물, 반려동물, 추위, 습도, 크기, 성장 속도, 공기정화로 좁혀 볼 수 있어요. 물 주는 빈도는 위에서 고른 계절(고르지 않으면 봄) 기준이고, 자료가 없는 식물은 식물 유형으로 추정해 분류해요.</p>
+        <div id="facet-controls" class="controls facet-controls"></div>
+        <div class="facet-actions">
+          <label>정렬 <select id="catalog-sort"><option value="">기본 순서</option><option value="name">이름순 (가나다)</option><option value="easy">쉬운 순</option><option value="hard">어려운 순</option></select></label>
+          <button id="reset-filters" class="secondary" type="button">조건 초기화</button>
+        </div>
+      </details>
       <p id="season-note" hidden></p>
       <p id="count" class="result" role="status"></p>
       <ul id="catalog-list" class="rows"></ul>

@@ -13,6 +13,8 @@ import { careTasks, seasonalAlerts, wateringAnalysis } from './insights.js'
 import { pestGuide, causeToPest } from './pests.js'
 import { weatherAlerts, mergeAlerts, exposureFor, parseForecast, forecastSummary, nearestCity, isStale } from './weather.js'
 import { suggestPlants, chosung } from './extras.js'
+import morePlants from './more-plants.js'
+import { plantFacets, facetFilters, facetLabels } from './plant-traits.js'
 import { beginnerInfo, diagnose, recommendPlants, symptoms, waterNeed, firstMonthSteps } from './beginner.js'
 
 assert.equal(plants.length, 20)
@@ -28,7 +30,27 @@ assert.equal(plants.length, 20)
   assert.equal(new Set(suggestPlants(groups, '나무').map(({ entry }) => entry.name)).size, suggestPlants(groups, '나무').length)
 }
 assert.equal(new Set(plants.map((plant) => plant.id)).size, 20)
-assert(indoorPlants.length > 100 && indoorPlants.length < 207)
+assert(indoorPlants.length > 200 && indoorPlants.length < 207 + morePlants.length)
+assert(morePlants.every((row) => row[0].startsWith('pf-') && row[8].length === 4 && row[8].every(Boolean)))
+assert(indoorPlants.some(({ name }) => name === '필로덴드론 버킨'))
+{
+  const facetsOf = (name) => { const plant = indoorPlants.find((entry) => entry.name === name); return plantFacets(plant, recommendationFor(plant).profile) }
+  assert.equal(facetsOf('스투키').difficulty, '1')
+  assert.equal(facetsOf('스투키').water, 'low')
+  assert.equal(facetsOf('칼라데아 오르나타').difficulty, '3')
+  assert.equal(facetsOf('칼라데아 오르나타').humidity, 'humid')
+  assert.equal(facetsOf('블루스타펀').pet, 'safe')
+  assert.equal(facetsOf('올리브나무').light, 'high')
+  assert.equal(facetsOf('올리브나무').cold, 'hardy')
+  assert.equal(facetsOf('몬스테라').size, 'l')
+  assert.equal(facetsOf('스킨답서스').air, 'yes')
+  assert.equal(facetsOf('스킨답서스').growth, 'fast')
+  assert.equal(careFor(indoorPlants.find(({ name }) => name === '염좌')).source, 'PlantFit 보강 도감 · RHS·대학 원예 자료 참고')
+  for (const plant of [...indoorPlants, ...allPlants]) {
+    const facets = plantFacets(plant, recommendationFor(plant).profile)
+    for (const [id] of facetFilters) assert(facets[id] in facetLabels[id] || (id === 'air' && facets[id] === 'no'), `${plant.name} ${id}`)
+  }
+}
 assert.deepEqual(indoorPlants.slice(0, 3).map(({ name }) => name), ['몬스테라', '스킨답서스', '산세베리아'])
 assert(!indoorPlants.some(({ name }) => /고무나무|윌마|병솔나무|커피나무/.test(name)))
 assert.equal(new Set(indoorPlants.map(({ guideId }) => guideId)).size, indoorPlants.length)
@@ -235,6 +257,20 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
     await page.locator('nav a[href="#library"]').click()
     await page.waitForFunction(() => document.querySelectorAll('#catalog-list li').length === 8)
     assert.equal(await page.locator('#count').innerText(), `${indoorPlants.length}개`)
+    await page.locator('#catalog-filters summary').click()
+    await page.locator('#facet-difficulty').selectOption('3')
+    const hardCount = Number((await page.locator('#count').innerText()).replace(/\D/g, ''))
+    assert(hardCount > 0 && hardCount < indoorPlants.length)
+    assert((await page.locator('#catalog-list li').allInnerTexts()).every((text) => text.includes('어려움(상)')))
+    await page.locator('#facet-pet').selectOption('safe')
+    assert(Number((await page.locator('#count').innerText()).replace(/\D/g, '')) <= hardCount)
+    assert.equal(await page.locator('#filter-count').innerText(), '2개 적용')
+    await page.locator('#reset-filters').click()
+    assert.equal(await page.locator('#count').innerText(), `${indoorPlants.length}개`)
+    await page.locator('#source').selectOption('all')
+    assert(Number((await page.locator('#count').innerText()).replace(/\D/g, '')) > indoorPlants.length)
+    await page.locator('#source').selectOption('indoor')
+    await page.locator('#catalog-filters summary').click()
     await page.locator('#search').fill('율마')
     assert.equal(await page.locator('#catalog-list li').count(), 0)
     await page.locator('#search').fill('몬스테라')
