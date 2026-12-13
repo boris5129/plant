@@ -14,7 +14,8 @@ Windows에서 `PlantFit.exe`를 더블클릭하면 기본 브라우저에서 `ht
 - **병해충 도감**에서 응애, 깍지벌레, 진딧물, 총채벌레, 온실가루이, 뿌리파리, 흰가루병, 뿌리썩음 등 14가지를 증상·확인 방법·바로 할 일·약제·예방으로 볼 수 있습니다. 이름이나 증상(예: 거미줄, 끈적)으로 찾을 수 있고, 증상 진단 결과에서 바로 이동합니다.
 - 화분 **관리** 탭의 **물주기 패턴 분석**은 물주기 기록 사이 간격을 막대그래프로 보여 주고, 설정한 간격(없으면 식물 유형·계절로 추정한 간격)과 비교해 너무 자주·적정·늦음을 판정합니다. 흙이 젖었다고 기록한 날 물을 준 횟수도 알려 줍니다.
 - 화분 **성장** 탭의 **사진으로 성장 비교**에서 성장 기록 사진 두 장을 골라 나란히 또는 슬라이더로 겹쳐 비교합니다. 두 날짜 사이의 기간과 높이·잎 수 변화도 함께 표시합니다.
-- **식물 도감**에서 실내 반려식물(농사로 실내정원용 식물 기준), 초기 예시 20종, 추가 국내 재배 식물 100종, 첨부 관리표 43개를 각각 찾아볼 수 있습니다. 이름·학명 검색과 식물 종류 필터를 지원하며, 계절을 고르면 해당 계절의 실내 점검 안내를 볼 수 있습니다. 실내 반려식물은 빛, 겨울 최저온도, 공중 습도, 계절별 물주기를 함께 보여 줍니다.
+- **식물 도감**에서 실내 반려식물(농사로 실내정원용 식물 기준에 인기 실내식물 67종을 보강한 222종), 초기 예시 20종, 추가 국내 재배 식물 100종, 첨부 관리표 43개를 각각 찾아보거나, 겹치는 식물을 하나로 합친 **전체 목록**(329종)으로 볼 수 있습니다. 보강한 67종(`more-plants.js`)은 몬스테라 알보, 필로덴드론 버킨, 칼라데아 여러 종, 알로카시아 프라이덱, 블루스타펀, 올리브나무, 유칼립투스, 녹보수, 여인초, 스투키, 염좌, 리톱스, 립살리스, 로즈마리 등이며 RHS·대학 원예 자료를 참고한 참고값입니다.
+- 도감의 **분류 기준으로 고르기**에서 관리 난이도(쉬움·보통·어려움 = 하·중·상), 필요한 빛, 물 주는 빈도(고른 계절, 없으면 봄 기준), 반려동물 안전(ASPCA), 겨울 추위, 공중 습도, 다 자란 크기, 성장 속도, 공기정화 식물(NASA 1989 연구 등 목록)로 좁히고 이름순·쉬운 순·어려운 순으로 정렬할 수 있습니다. 목록 한 줄과 상세 화면에 이 분류가 함께 표시됩니다. 크기·성장 속도는 속(genus)별 표(`plant-traits.js`)로 정하며 표에 없으면 식물 유형으로 추정하고 그렇다고 표시합니다. 이름·학명 검색과 식물 종류 필터를 지원하며, 계절을 고르면 해당 계절의 실내 점검 안내를 볼 수 있습니다. 실내 반려식물은 빛, 겨울 최저온도, 공중 습도, 계절별 물주기를 함께 보여 줍니다.
 - **식물 추천**에서 자리의 밝기, 돌볼 수 있는 빈도, 반려동물 여부, 원하는 종류(잎·꽃·다육)를 고르면 실내식물 전체에서 잘 맞는 순서로 추천합니다. 12개씩 보여 주며 더 보기로 이어서 볼 수 있습니다. 반려동물이 있으면 ASPCA 목록에서 독성이 없다고 확인된 식물만 보여 줍니다. 추천 카드에서 바로 내 식물에 추가할 수 있습니다.
 - **증상 진단**에서 "잎이 노래져요" 같은 증상을 고르면 가능성 높은 원인부터 확인 방법과 해결법을 보여 줍니다. 내 화분을 고르면 물주기 기록, 오늘 흙 상태, 들여온 날짜, 계절을 참고해 원인 순서를 조정하고, 결과를 오늘 상태 메모에 기록할 수 있습니다.
 - 도감과 화분 상세에 **난이도(쉬움·보통·어려움)**, **핵심 한 줄 팁**, **개·고양이 독성 여부**를 표시합니다. 자료로 확인한 식물 외에는 빛·습도·식물 유형으로 난이도를 추정하고 그렇다고 표시합니다.
@@ -51,9 +52,9 @@ Windows에서는 `Open-PlantFit.cmd`를 더블클릭하면 로컬 서버를 시�
 
 ```powershell
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-& $compiler /nologo /target:exe /optimize+ /out:PlantFit.exe /resource:index.html /resource:app.js /resource:catalog.js /resource:plant-climate.js /resource:indoor-reference.js /resource:backup.js /resource:original-data.js /resource:style.css /resource:plant-fit-template.xlsx /resource:workbook.js /resource:photos.js /resource:growth.js /resource:care.js /resource:beginner.js /resource:extras.js /resource:insights.js /resource:pests.js /resource:weather.js /resource:qrcode.js /resource:jszip.min.js /resource:JSZip-LICENSE.markdown Launcher.cs
+& $compiler /nologo /target:exe /optimize+ /out:PlantFit.exe /resource:index.html /resource:app.js /resource:catalog.js /resource:plant-climate.js /resource:indoor-reference.js /resource:backup.js /resource:original-data.js /resource:style.css /resource:plant-fit-template.xlsx /resource:workbook.js /resource:photos.js /resource:growth.js /resource:care.js /resource:beginner.js /resource:extras.js /resource:insights.js /resource:pests.js /resource:weather.js /resource:more-plants.js /resource:plant-traits.js /resource:qrcode.js /resource:jszip.min.js /resource:JSZip-LICENSE.markdown Launcher.cs
 ```
 
-서버는 `plant-climate.js`, `indoor-reference.js`, `backup.js`, `beginner.js`, `extras.js`, `insights.js`, `pests.js`, `weather.js`, `qrcode.js`도 제공해야 합니다. `PlantFit.exe`를 다시 빌드할 때 이 파일들을 리소스에 포함하세요.
+서버는 `plant-climate.js`, `indoor-reference.js`, `backup.js`, `beginner.js`, `extras.js`, `insights.js`, `pests.js`, `weather.js`, `more-plants.js`, `plant-traits.js`, `qrcode.js`도 제공해야 합니다. `PlantFit.exe`를 다시 빌드할 때 이 파일들을 리소스에 포함하세요.
 
 현재 버전은 사진과 기록을 브라우저에 저장합니다. 계정과 서버 DB, 백업 파일에서 복원, 연간 성장 분석은 후속 단계입니다.

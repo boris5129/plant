@@ -11,6 +11,7 @@ import { careTasks, seasonalAlerts, wateringAnalysis, daysBetween } from './insi
 import { pestGuide, pestKinds, causeToPest, pestSafety } from './pests.js'
 import { koreanCities, nearestCity, weatherAlerts, mergeAlerts, forecastSummary, isStale, fetchForecast } from './weather.js'
 import { suggestPlants } from './extras.js'
+import { plantFacets, matchesFacets, facetTags, facetSummary, facetFilters, facetLabels, airSource } from './plant-traits.js'
 import { beginnerInfo, toxicitySource, waterNeed, soilMethod, soilStates, wateringBasics, firstMonthSteps, plantDay, symptoms, diagnose, recommendQuestions, recommendPlants } from './beginner.js'
 
 const $ = (selector) => document.querySelector(selector)
@@ -60,6 +61,35 @@ const originals = data.plants.map(([id, name, scientific, ...conditions]) => ({
 }))
 const category = $('#category')
 $('#source option[value=indoor]').textContent = `실내 반려식물 · ${indoorPlants.length}개`
+// 전체 목록: 같은 식물(학명 또는 이름이 같음)은 자료가 가장 많은 목록의 것 하나만 남깁니다.
+const allCatalog = (() => {
+  const seen = new Set()
+  const keyOf = (value) => (value ?? '').normalize('NFKC').replace(/\s+/g, '').toLowerCase()
+  return [...indoorPlants, ...corePlants, ...extraPlants, ...originals].filter((plant) => {
+    const keys = [keyOf(plant.name), keyOf(plant.scientific)].filter(Boolean)
+    if (keys.some((value) => seen.has(value))) return false
+    keys.forEach((value) => seen.add(value))
+    return true
+  })
+})()
+$('#source option[value=all]').textContent = `전체 목록 · ${allCatalog.length}개`
+const facetSelects = facetFilters.map(([id, label]) => {
+  const select = document.createElement('select')
+  select.id = `facet-${id}`
+  select.add(new Option('전체', ''))
+  for (const [value, text] of Object.entries(facetLabels[id])) select.add(new Option(text, value))
+  const wrapper = document.createElement('label')
+  wrapper.append(label, select)
+  $('#facet-controls').append(wrapper)
+  return [id, select]
+})
+const facetCache = new Map()
+function facetsFor(plant) {
+  const season = $('#season').value || '봄'
+  const cacheKey = `${season}|${plant.guideId ?? plant.id}|${plant.name}`
+  if (!facetCache.has(cacheKey)) facetCache.set(cacheKey, plantFacets(plant, findRecommendation(plant)?.profile, season))
+  return facetCache.get(cacheKey)
+}
 category.add(new Option('모든 종류', ''))
 for (const type of types) category.add(new Option(type, type))
 const headings = data.headers.slice(3)
@@ -168,7 +198,7 @@ function openDetail(plant) {
   $('#detail-meta').textContent = plant.group ?? ''
   $('#care-heading').textContent = guide.title
   renderBeginnerCard($('#detail-beginner'), plant, findRecommendation(plant)?.profile)
-  const items = { ...guide.items }
+  const items = { ...facetSummary(facetsFor(plant)), ...guide.items }
   const season = $('#season').value
   const placements = seasonalPlacementFor(findRecommendation(plant)?.profile)
   for (const name of season ? [season] : seasons) {
@@ -190,7 +220,7 @@ function openDetail(plant) {
     link.textContent = label
     return link
   })
-  sourceLinks.push(externalLink(...toxicitySource))
+  sourceLinks.push(externalLink(...toxicitySource), externalLink(...airSource))
   $('#care-source').replaceChildren(document.createTextNode(`참고 자료 · ${guide.source}${season ? ' · 계절별 공통 기준' : ''} · `),
     ...sourceLinks.flatMap((link, index) => index ? [document.createTextNode(' · '), link] : [link]))
   const detail = $('#plant-detail')
@@ -203,9 +233,20 @@ function openDetail(plant) {
 
 function renderCatalog() {
   const search = searchable($('#search').value)
-  const entries = { indoor: indoorPlants, catalog: corePlants, extended: extraPlants, original: originals }[$('#source').value] ?? indoorPlants
+  const entries = { indoor: indoorPlants, all: allCatalog, catalog: corePlants, extended: extraPlants, original: originals }[$('#source').value] ?? indoorPlants
+  const filters = Object.fromEntries(facetSelects.map(([id, select]) => [id, select.value]))
+  const active = Object.values(filters).filter(Boolean).length
+  $('#filter-count').hidden = !active
+  $('#filter-count').textContent = `${active}개 적용`
   const matches = entries.filter((plant) => (!category.value || plant.group === category.value) &&
-    [plant.name, plant.scientific, plant.aliases].some((value) => searchable(value).includes(search)))
+    [plant.name, plant.scientific, plant.aliases].some((value) => searchable(value).includes(search)) &&
+    (!active || matchesFacets(facetsFor(plant), filters)))
+  const sort = $('#catalog-sort').value
+  if (sort === 'name') matches.sort((first, second) => first.name.localeCompare(second.name, 'ko'))
+  if (sort === 'easy' || sort === 'hard') {
+    const direction = sort === 'easy' ? 1 : -1
+    matches.sort((first, second) => direction * (facetsFor(first).difficulty - facetsFor(second).difficulty))
+  }
   const season = $('#season').value
   $('#season-note').hidden = !season
   $('#season-note').textContent = season ? `${season} 관리 · ${seasonalCare[season]}` : ''
@@ -216,8 +257,7 @@ function renderCatalog() {
     $('#count').scrollIntoView({ block: 'nearest' })
   })
   $('#catalog-list').replaceChildren(...view.map((plant) => {
-    const level = beginnerInfo(plant, findRecommendation(plant)?.profile, today)
-    const info = [plant.group, `난이도 ${level.difficultyLabel}`, level.toxic === true ? '반려동물 주의' : ''].filter(Boolean).join(' · ')
+    const info = [plant.group, ...facetTags(facetsFor(plant))].filter(Boolean).join(' · ')
     const { item, text } = row(plant.name, info, '관리 방법', () => openDetail(plant))
     const title = button(plant.name, () => openDetail(plant), '')
     title.className = 'plant-link'
@@ -2302,7 +2342,13 @@ function refreshToday() {
 setInterval(refreshToday, 30_000)
 document.addEventListener('visibilitychange', refreshToday)
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshWeather() })
-for (const selector of ['#source', '#category', '#season', '#search']) {
+$('#reset-filters').addEventListener('click', () => {
+  for (const [, select] of facetSelects) select.value = ''
+  $('#catalog-sort').value = ''
+  catalogPage = 1
+  renderCatalog()
+})
+for (const selector of ['#source', '#category', '#season', '#search', '#catalog-sort', ...facetSelects.map(([id]) => `#facet-${id}`)]) {
   $(selector).addEventListener('input', () => {
     catalogPage = 1
     renderCatalog()
