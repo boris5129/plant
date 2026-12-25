@@ -19,6 +19,7 @@ const files = {
   '/weather.js': ['weather.js', 'text/javascript; charset=utf-8'],
   '/more-plants.js': ['more-plants.js', 'text/javascript; charset=utf-8'],
   '/plant-traits.js': ['plant-traits.js', 'text/javascript; charset=utf-8'],
+  '/roots.js': ['roots.js', 'text/javascript; charset=utf-8'],
   '/extras.js': ['extras.js', 'text/javascript; charset=utf-8'],
   '/qrcode.js': ['qrcode.js', 'text/javascript; charset=utf-8'],
   '/jszip.min.js': ['jszip.min.js', 'text/javascript; charset=utf-8'],

@@ -12,6 +12,7 @@ import { pestGuide, pestKinds, causeToPest, pestSafety } from './pests.js'
 import { koreanCities, nearestCity, weatherAlerts, mergeAlerts, forecastSummary, isStale, fetchForecast } from './weather.js'
 import { suggestPlants } from './extras.js'
 import { plantFacets, matchesFacets, facetTags, facetSummary, facetFilters, facetLabels, airSource } from './plant-traits.js'
+import { rootInfo, rootForms, rootDepths, rootWets, rootRepots, rootActions, rootShapes, rootHealth, rootWords, rootWordsNote, rootSources } from './roots.js'
 import { beginnerInfo, toxicitySource, waterNeed, soilMethod, soilStates, wateringBasics, firstMonthSteps, plantDay, symptoms, diagnose, recommendQuestions, recommendPlants } from './beginner.js'
 
 const $ = (selector) => document.querySelector(selector)
@@ -198,6 +199,7 @@ function openDetail(plant) {
   $('#detail-meta').textContent = plant.group ?? ''
   $('#care-heading').textContent = guide.title
   renderBeginnerCard($('#detail-beginner'), plant, findRecommendation(plant)?.profile)
+  renderRootCard($('#detail-roots'), plant, findRecommendation(plant)?.profile)
   const items = { ...facetSummary(facetsFor(plant)), ...guide.items }
   const season = $('#season').value
   const placements = seasonalPlacementFor(findRecommendation(plant)?.profile)
@@ -220,7 +222,7 @@ function openDetail(plant) {
     link.textContent = label
     return link
   })
-  sourceLinks.push(externalLink(...toxicitySource), externalLink(...airSource))
+  sourceLinks.push(externalLink(...toxicitySource), externalLink(...airSource), ...rootSources.map((link) => externalLink(...link)))
   $('#care-source').replaceChildren(document.createTextNode(`참고 자료 · ${guide.source}${season ? ' · 계절별 공통 기준' : ''} · `),
     ...sourceLinks.flatMap((link, index) => index ? [document.createTextNode(' · '), link] : [link]))
   const detail = $('#plant-detail')
@@ -650,6 +652,72 @@ function renderBeginnerCard(container, plant, profile) {
   container.replaceChildren(beginnerBadges(info), tip, element('p', info.toxicNote, 'meta'),
     ...(info.estimated ? [element('p', '난이도는 빛·습도·식물 유형 자료로 추정한 값이에요.', 'meta')] : []))
   return info
+}
+
+function rootPicture(info) {
+  const label = info.soilless ? '흙 없이 사는 식물의 짧은 뿌리 그림' : `화분 단면 그림: ${rootForms[info.form][1]}, ${rootDepths[info.depth][1]}`
+  const picture = svg('svg', { viewBox: '0 0 160 130', role: 'img', 'aria-label': label, class: 'root-picture' })
+  if (!info.soilless) {
+    picture.append(svg('path', { d: 'M28 42 L132 42 L116 126 L44 126 Z', class: 'root-pot' }),
+      svg('path', { d: 'M34 50 L126 50 L112.5 121 L47.5 121 Z', class: 'root-soil' }))
+  }
+  picture.append(svg('path', { d: 'M80 50 L80 16', class: 'root-stem' }),
+    svg('path', { d: 'M80 30 Q58 28 52 10 Q74 10 80 30 Z M80 30 Q102 28 108 10 Q86 10 80 30 Z M80 18 Q72 8 80 0 Q88 8 80 18 Z', class: 'root-leaf' }))
+  if (info.soilless) picture.append(...['M80 50 q-8 6 -10 16', 'M80 50 q1 8 0 18', 'M80 50 q8 6 10 16'].map((d) => svg('path', { d, class: 'root-line', 'stroke-width': 2 })))
+  else picture.append(...rootShapes(info).map(([tag, attributes]) => svg(tag, attributes)))
+  return picture
+}
+
+function renderRootCard(container, plant, profile) {
+  const info = rootInfo(plant, profile)
+  const heading = element('h3', '뿌리 이야기')
+  const facts = element('dl', null, 'root-facts')
+  const wetClass = { weak: 'warn', mid: 'level-2', strong: 'safe' }[info.wet]
+  const rows = [
+    ['뿌리 모양', rootForms[info.form][0],
+      info.soilless ? '나무나 바위에 몸을 붙잡는 용도로만 쓰는 짧은 뿌리예요. 물과 양분은 잎으로 마셔요.' : rootForms[info.form][2]],
+    ...(info.soilless ? [] : [
+      ['뻗는 깊이', rootDepths[info.depth][0], rootDepths[info.depth][2]],
+      ['과습', rootWets[info.wet][0], rootWets[info.wet][2], wetClass],
+      ['분갈이', rootRepots[info.repot][0], '']
+    ])
+  ]
+  for (const [term, value, explain, tone] of rows) {
+    const description = element('dd')
+    description.append(element('span', value, `badge ${tone ?? ''}`), ...(explain ? [element('p', explain)] : []))
+    facts.append(element('dt', term), description)
+  }
+  const top = element('div', null, 'root-top')
+  top.append(rootPicture(info), facts)
+  const parts = [heading, top]
+  if (info.note) {
+    const note = element('p', null, 'key-tip')
+    note.append(element('strong', '이 식물의 뿌리 포인트 '), info.note)
+    parts.push(note)
+  }
+  const actions = element('ul', null, 'root-actions')
+  for (const [title, text] of rootActions(info)) {
+    const item = element('li')
+    item.append(element('strong', title), element('span', text))
+    actions.append(item)
+  }
+  parts.push(element('h4', '이렇게 해 주세요'), actions)
+
+  const health = element('details')
+  const compare = element('dl', null, 'root-health')
+  compare.append(element('dt', '건강한 뿌리'), element('dd', rootHealth.good), element('dt', '썩은 뿌리'), element('dd', rootHealth.bad),
+    element('dt', '썩었다면'), element('dd', rootHealth.rescue))
+  const signs = element('ul')
+  signs.append(...rootHealth.signs.map((text) => element('li', text)))
+  health.append(element('summary', '뿌리가 건강한지 확인하는 법'), compare, element('p', '화분을 엎지 않고도 알 수 있는 신호', 'root-subtitle'), signs)
+
+  const words = element('details')
+  const glossary = element('dl', null, 'root-health')
+  glossary.append(...rootWords.flatMap(([word, text]) => [element('dt', word), element('dd', text)]))
+  words.append(element('summary', '직근성·천근성이 무슨 뜻인가요?'), glossary, element('p', rootWordsNote))
+
+  const source = element('p', `${info.estimated ? '이 식물의 뿌리 자료가 없어 식물 유형으로 추정했어요. ' : ''}화분에서 키울 때를 기준으로 정리한 참고값이에요.`, 'meta')
+  container.replaceChildren(...parts, health, words, source)
 }
 
 function renderFirstMonth(plant) {
@@ -1117,6 +1185,7 @@ function openOwnedDetail(plant) {
   const plans = carePlans(plant)
   $('#owned-detail-title').textContent = plant.nickname || plant.name
   renderBeginnerCard($('#beginner-summary'), plant, recommend?.profile)
+  renderRootCard($('#owned-roots'), plant, recommend?.profile)
   $('#open-diagnose').onclick = () => {
     renderDiagnosePlants()
     $('#diagnose-plant').value = plant.id
@@ -1174,6 +1243,7 @@ function openOwnedDetail(plant) {
     return [term, content]
   }))
   $('#owned-care-source').textContent = recommend ? `기본 추천 자료 · ${recommend.source}` : '확인된 종별 추천값이 없습니다. 관리 내용을 직접 입력할 수 있습니다.'
+  $('#owned-care-source').append(' · 뿌리 자료 · ', ...rootSources.flatMap(([label, url], index) => [...(index ? [' · '] : []), externalLink(label, url)]))
   renderClimatePanel(plant)
   $('#watering-status').textContent = ''
   renderRoutines(plant, plans)

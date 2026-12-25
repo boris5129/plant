@@ -30,6 +30,7 @@ internal static class Launcher
         { "/weather.js", new[] { "weather.js", "text/javascript; charset=utf-8" } },
         { "/more-plants.js", new[] { "more-plants.js", "text/javascript; charset=utf-8" } },
         { "/plant-traits.js", new[] { "plant-traits.js", "text/javascript; charset=utf-8" } },
+        { "/roots.js", new[] { "roots.js", "text/javascript; charset=utf-8" } },
         { "/extras.js", new[] { "extras.js", "text/javascript; charset=utf-8" } },
         { "/qrcode.js", new[] { "qrcode.js", "text/javascript; charset=utf-8" } },
         { "/jszip.min.js", new[] { "jszip.min.js", "text/javascript; charset=utf-8" } },

@@ -1,8 +1,9 @@
-// 식물 도감 분류 기준: 난이도, 빛, 물, 반려동물, 추위, 습도, 크기, 성장 속도, 공기정화.
+// 식물 도감 분류 기준: 난이도, 빛, 물, 반려동물, 추위, 습도, 크기, 성장 속도, 뿌리, 공기정화.
 // 빛·추위·습도는 농사로 자료(없으면 식물 유형별 기본값), 난이도·물·독성은 beginner.js 기준을 씁니다.
 // 크기·성장 속도·공기정화는 아래 속(genus)별 표로 정하고, 표에 없으면 식물 유형으로 추정합니다.
 import { beginnerInfo } from './beginner.js'
 import { climateFor } from './plant-climate.js'
+import { rootInfo, rootForms, rootDepths, rootWets } from './roots.js'
 
 export const airSource = ['NASA 실내 공기정화 식물 연구(1989)', 'https://ntrs.nasa.gov/citations/19930073077']
 export const airNote = '연구에 이름이 오른 식물이에요. 실제 집에서는 화분 몇 개의 효과가 환기보다 훨씬 작으니 환기를 함께 하세요.'
@@ -96,6 +97,8 @@ const groupDefaults = {
   관엽: ['m', 'mid'], 야자: ['l', 'slow'], '나무·야자': ['l', 'slow'], 고무나무: ['l', 'mid'], 기타: ['m', 'mid']
 }
 
+const labelsOf = (entries) => Object.fromEntries(Object.entries(entries).map(([key, [label]]) => [key, label]))
+
 export const facetLabels = {
   difficulty: { 1: '쉬움(하)', 2: '보통(중)', 3: '어려움(상)' },
   light: { low: '어두운 곳도 가능', medium: '밝은 간접광', high: '밝은 창가 필요' },
@@ -105,13 +108,17 @@ export const facetLabels = {
   humidity: { dry: '건조에 강함', mid: '보통 습도', humid: '높은 습도 필요' },
   size: { s: '소형 (탁상·선반)', m: '중형 (30cm~1m)', l: '대형 (바닥·1m 이상)' },
   growth: { slow: '느리게 자람', mid: '보통 속도', fast: '빨리 자람' },
+  rootWet: labelsOf(rootWets),
+  rootDepth: labelsOf(rootDepths),
+  rootForm: labelsOf(rootForms),
   air: { yes: '공기정화 식물' }
 }
 
 // 도감 필터 순서. 값은 facetLabels의 키입니다.
 export const facetFilters = [
   ['difficulty', '관리 난이도'], ['light', '필요한 빛'], ['water', '물 주는 빈도'], ['pet', '반려동물'],
-  ['cold', '겨울 추위'], ['humidity', '공중 습도'], ['size', '다 자란 크기'], ['growth', '성장 속도'], ['air', '공기정화']
+  ['cold', '겨울 추위'], ['humidity', '공중 습도'], ['size', '다 자란 크기'], ['growth', '성장 속도'],
+  ['rootWet', '과습에 견디는 힘'], ['rootDepth', '뿌리 깊이'], ['rootForm', '뿌리 모양'], ['air', '공기정화']
 ]
 
 function lightLevel(plant, profile, climate) {
@@ -146,6 +153,7 @@ export function plantFacets(plant, profile, season = '봄') {
   const trait = scientific && traits.find(([match]) => match.test(scientific))
   const [size, growth] = trait ? trait.slice(1, 3) : groupDefaults[plant.group] ?? groupDefaults.기타
   const winter = winterTemp(profile, climate)
+  const root = rootInfo(plant, profile)
   return {
     info,
     season: seasonDates[season] ? season : '봄',
@@ -158,6 +166,9 @@ export function plantFacets(plant, profile, season = '봄') {
     humidity: humidityLevel(profile, climate),
     size,
     growth,
+    rootWet: root.wet,
+    rootDepth: root.depth,
+    rootForm: root.form,
     air: trait?.[3] ? 'yes' : 'no',
     traitEstimated: !trait
   }
