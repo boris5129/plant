@@ -1,5 +1,8 @@
 import { extraPlants, climateFor } from './plant-climate.js'
-import profiles from './indoor-reference.js'
+import reference from './indoor-reference.js'
+import morePlants from './more-plants.js'
+
+const profiles = [...reference, ...morePlants]
 
 const sources = {
   guide: ['농촌진흥청 반려식물 재배 안내', 'https://www.rda.go.kr/middlePopOpenPopNongsaroDBView.do?no=1620'],
@@ -39,8 +42,8 @@ const catalogTypes = [1,1,4,4,2,6,3,0,4,0,3,5,0,0,1,1,1,0,2,6]
 const originalTypes = [4,6,2,4,4,2,5,0,6,1,4,6,7,0,4,4,1,4,1,6,7,0,0,4,4,5,7,0,2,0,0,4,4,0,0,0,0,0,4,4,1,0,5]
 corePlants.forEach((plant, index) => { plant.group = types[catalogTypes[index]] })
 const originalGroup = (id) => types[originalTypes[id - 1]] ?? types.at(-1)
-const indoorProfiles = profiles.map(([guideId, name, scientific, aliases, group, light, winter, humidity, water]) => ({
-  guideId, name, scientific, aliases, group, light, winter, humidity, water
+const indoorProfiles = profiles.map(([guideId, name, scientific, aliases, group, light, winter, humidity, water, climateClass]) => ({
+  guideId, name, scientific, aliases, group, light, winter, humidity, water, ...(climateClass ? { climateClass } : {})
 }))
 const landscapeNames = /가울테리아|골드크레스트|돈나무|동백|둥근잎 아랄리아|듀란타|드라세나 드라코|디지고데카|소철|백량금|백정화|병솔나무|부겐빌레아|브룬펠시아|쉐플레라|아라우카리아|유카|익소라|치자나무|파키라|팔손이나무|피라칸사|폴리시아스|해피트리|협죽도|호주매/
 const featuredNames = [
@@ -55,6 +58,7 @@ const indoorById = new Map(indoorProfiles.map((plant) => [plant.guideId, plant])
 const sameName = (value) => (value ?? '').normalize('NFKC').replace(/\s+/g, '').toLowerCase()
 const seasons = ['봄', '여름', '가을', '겨울']
 const referenceName = '농촌진흥청 농사로 · 실내정원용 식물'
+const addedName = 'PlantFit 보강 도감 · RHS·대학 원예 자료 참고'
 const additionalWater = {
   '19707': { 1: '잎이 시들며 여름 휴면에 들어가면 건조하게 쉬게 하고, 초가을에 물주기를 재개하세요.' },
   '19711': {
@@ -69,6 +73,7 @@ function seasonalWater(profile) {
 }
 
 function profileSource(profile) {
+  if (profile.guideId.startsWith('pf-')) return addedName
   return Object.hasOwn(additionalWater, profile.guideId) ? `${referenceName} · RHS 계절별 보완` : referenceName
 }
 

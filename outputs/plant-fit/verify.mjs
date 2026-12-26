@@ -13,6 +13,9 @@ import { careTasks, seasonalAlerts, wateringAnalysis } from './insights.js'
 import { pestGuide, causeToPest } from './pests.js'
 import { weatherAlerts, mergeAlerts, exposureFor, parseForecast, forecastSummary, nearestCity, isStale } from './weather.js'
 import { suggestPlants, chosung } from './extras.js'
+import morePlants from './more-plants.js'
+import { plantFacets, facetFilters, facetLabels } from './plant-traits.js'
+import { rootInfo, rootNeed, rootForms, rootDepths, rootWets, rootRepots, rootActions, rootShapes, rootGuides } from './roots.js'
 import { beginnerInfo, diagnose, recommendPlants, symptoms, waterNeed, firstMonthSteps } from './beginner.js'
 
 assert.equal(plants.length, 20)
@@ -28,7 +31,53 @@ assert.equal(plants.length, 20)
   assert.equal(new Set(suggestPlants(groups, '나무').map(({ entry }) => entry.name)).size, suggestPlants(groups, '나무').length)
 }
 assert.equal(new Set(plants.map((plant) => plant.id)).size, 20)
-assert(indoorPlants.length > 100 && indoorPlants.length < 207)
+assert(indoorPlants.length > 200 && indoorPlants.length < 207 + morePlants.length)
+assert(morePlants.every((row) => row[0].startsWith('pf-') && row[8].length === 4 && row[8].every(Boolean)))
+assert(indoorPlants.some(({ name }) => name === '필로덴드론 버킨'))
+{
+  const facetsOf = (name) => { const plant = indoorPlants.find((entry) => entry.name === name); return plantFacets(plant, recommendationFor(plant).profile) }
+  assert.equal(facetsOf('스투키').difficulty, '1')
+  assert.equal(facetsOf('스투키').water, 'low')
+  assert.equal(facetsOf('칼라데아 오르나타').difficulty, '3')
+  assert.equal(facetsOf('칼라데아 오르나타').humidity, 'humid')
+  assert.equal(facetsOf('블루스타펀').pet, 'safe')
+  assert.equal(facetsOf('올리브나무').light, 'high')
+  assert.equal(facetsOf('올리브나무').cold, 'hardy')
+  assert.equal(facetsOf('몬스테라').size, 'l')
+  assert.equal(facetsOf('스킨답서스').air, 'yes')
+  assert.equal(facetsOf('스킨답서스').growth, 'fast')
+  assert.equal(careFor(indoorPlants.find(({ name }) => name === '염좌')).source, 'PlantFit 보강 도감 · RHS·대학 원예 자료 참고')
+  for (const plant of [...indoorPlants, ...allPlants]) {
+    const facets = plantFacets(plant, recommendationFor(plant).profile)
+    for (const [id] of facetFilters) assert(facets[id] in facetLabels[id] || (id === 'air' && facets[id] === 'no'), `${plant.name} ${id}`)
+  }
+}
+{
+  const rootsOf = (scientific, group) => rootInfo({ scientific, group })
+  assert.deepEqual([rootsOf('Lithops spp.').form, rootsOf('Lithops spp.').depth], ['tap', 'deep'])
+  assert.deepEqual([rootsOf('Lactuca sativa').form, rootsOf('Lactuca sativa').depth], ['tap', 'shallow'])
+  assert.equal(rootsOf('Dracaena trifasciata').wet, 'weak')
+  assert.equal(rootsOf('Dracaena sanderiana').wet, 'strong')
+  assert.equal(rootsOf('Cyperus alternifolius').wet, 'strong')
+  assert.equal(rootsOf('Phalaenopsis amabilis').form, 'aerial')
+  assert.equal(rootNeed({ scientific: 'Goeppertia makoyana', group: '관엽' }, 'low', 'high'), 'mid')
+  assert.equal(rootNeed({ scientific: 'Zamioculcas zamiifolia', group: '다육·선인장' }, 'mid', 'mid'), 'low')
+  assert.equal(rootsOf('Zamioculcas zamiifolia').refs.length, 2)
+  assert.equal(rootsOf('Unknownus plantus', '고사리').refs.length, 0)
+  assert.notEqual(rootActions(rootsOf('Goeppertia orbifolia'), 'high')[1][1], rootActions(rootsOf('Lithops spp.'), 'low')[1][1])
+  assert([...rootGuides, ...rootsOf('Lithops spp.').refs].every(([label, url, text]) => label && URL.canParse(url) && url.startsWith('https://') && text))
+  assert.equal(rootsOf('Unknownus plantus', '고사리').estimated, true)
+  assert.equal(rootsOf('Unknownus plantus', '고사리').form, 'rhizome')
+  assert.equal(rootInfo({ name: '이름만 있는 식물' }).estimated, true)
+  assert(rootActions(rootsOf('Tillandsia ionantha'))[0][1].includes('필요 없어요'))
+  for (const plant of [...indoorPlants, ...allPlants]) {
+    const info = rootInfo(plant, recommendationFor(plant).profile)
+    assert(!info.estimated, `${plant.name} 뿌리 자료 없음`)
+    assert(rootForms[info.form] && rootDepths[info.depth] && rootWets[info.wet] && rootRepots[info.repot], plant.name)
+    for (const need of ['low', 'mid', 'high']) assert(rootActions(info, need).length === 3 && rootActions(info, need).every(([, text]) => typeof text === 'string'), plant.name)
+    assert(rootShapes(info).length && rootShapes(info).every(([tag, { d }]) => tag === 'path' && !/NaN|undefined/.test(d)), plant.name)
+  }
+}
 assert.deepEqual(indoorPlants.slice(0, 3).map(({ name }) => name), ['몬스테라', '스킨답서스', '산세베리아'])
 assert(!indoorPlants.some(({ name }) => /고무나무|윌마|병솔나무|커피나무/.test(name)))
 assert.equal(new Set(indoorPlants.map(({ guideId }) => guideId)).size, indoorPlants.length)
@@ -235,10 +284,32 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
     await page.locator('nav a[href="#library"]').click()
     await page.waitForFunction(() => document.querySelectorAll('#catalog-list li').length === 8)
     assert.equal(await page.locator('#count').innerText(), `${indoorPlants.length}개`)
+    await page.locator('#catalog-filters summary').click()
+    await page.locator('#facet-difficulty').selectOption('3')
+    const hardCount = Number((await page.locator('#count').innerText()).replace(/\D/g, ''))
+    assert(hardCount > 0 && hardCount < indoorPlants.length)
+    assert((await page.locator('#catalog-list li').allInnerTexts()).every((text) => text.includes('어려움(상)')))
+    await page.locator('#facet-pet').selectOption('safe')
+    assert(Number((await page.locator('#count').innerText()).replace(/\D/g, '')) <= hardCount)
+    assert.equal(await page.locator('#filter-count').innerText(), '2개 적용')
+    await page.locator('#reset-filters').click()
+    assert.equal(await page.locator('#count').innerText(), `${indoorPlants.length}개`)
+    // 과습에 강한 식물만 보기
+    await page.locator('#facet-rootWet').selectOption('strong')
+    assert.match(await page.locator('#catalog-list').innerText(), /석창포/)
+    await page.locator('#reset-filters').click()
+    await page.locator('#source').selectOption('all')
+    assert(Number((await page.locator('#count').innerText()).replace(/\D/g, '')) > indoorPlants.length)
+    await page.locator('#source').selectOption('indoor')
+    await page.locator('#catalog-filters summary').click()
     await page.locator('#search').fill('율마')
     assert.equal(await page.locator('#catalog-list li').count(), 0)
     await page.locator('#search').fill('몬스테라')
     await page.getByRole('button', { name: '몬스테라 상세', exact: true }).click()
+    assert.match(await page.locator('#detail-roots').innerText(), /뿌리 모양[\s\S]*공기뿌리형[\s\S]*뻗는 깊이[\s\S]*과습[\s\S]*이렇게 해 주세요/)
+    assert.equal(await page.locator('#detail-roots svg.root-picture').count(), 1)
+    assert.match(await page.locator('#detail-roots').innerText(), /이 식물의 뿌리를 설명한 자료[\s\S]*위스콘신대/)
+    assert.equal(await page.locator('#detail-roots .root-links a').count(), rootInfo({ scientific: 'Monstera deliciosa' }).refs.length + rootGuides.length)
     assert.match(await page.locator('#care-guide').innerText(), /겨울 최저온도/)
     assert.match(await page.locator('#care-guide').innerText(), /공중 습도/)
     assert.match(await page.locator('#care-guide').innerText(), /Lux/)
@@ -281,7 +352,7 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
     await page.getByRole('button', { name: '인도고무나무 상세', exact: true }).click()
     assert.match(await page.locator('#care-guide').innerText(), /물주기|계절 관리/)
     assert.match(await page.locator('#care-guide').innerText(), /겨울 실내 관리 참고/)
-    assert.equal(await page.locator('#plant-detail a').count(), await page.locator('#care-source a[target=_blank][rel=noreferrer]').count())
+    assert.equal(await page.locator('#plant-detail a').count(), await page.locator('#plant-detail a[target=_blank][rel=noreferrer]').count())
     await page.locator('#close-detail').click()
     await page.getByRole('button', { name: '인도고무나무 상세', exact: true }).click()
     await page.locator('#add-detail').click()

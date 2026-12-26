@@ -11,6 +11,8 @@ import { careTasks, seasonalAlerts, wateringAnalysis, daysBetween } from './insi
 import { pestGuide, pestKinds, causeToPest, pestSafety } from './pests.js'
 import { koreanCities, nearestCity, weatherAlerts, mergeAlerts, forecastSummary, isStale, fetchForecast } from './weather.js'
 import { suggestPlants } from './extras.js'
+import { plantFacets, matchesFacets, facetTags, facetSummary, facetFilters, facetLabels, airSource } from './plant-traits.js'
+import { rootInfo, rootNeed, rootForms, rootDepths, rootWets, rootRepots, rootActions, rootShapes, rootHealth, rootWords, rootWordsNote, rootGuides } from './roots.js'
 import { beginnerInfo, toxicitySource, waterNeed, soilMethod, soilStates, wateringBasics, firstMonthSteps, plantDay, symptoms, diagnose, recommendQuestions, recommendPlants } from './beginner.js'
 
 const $ = (selector) => document.querySelector(selector)
@@ -60,6 +62,35 @@ const originals = data.plants.map(([id, name, scientific, ...conditions]) => ({
 }))
 const category = $('#category')
 $('#source option[value=indoor]').textContent = `실내 반려식물 · ${indoorPlants.length}개`
+// 전체 목록: 같은 식물(학명 또는 이름이 같음)은 자료가 가장 많은 목록의 것 하나만 남깁니다.
+const allCatalog = (() => {
+  const seen = new Set()
+  const keyOf = (value) => (value ?? '').normalize('NFKC').replace(/\s+/g, '').toLowerCase()
+  return [...indoorPlants, ...corePlants, ...extraPlants, ...originals].filter((plant) => {
+    const keys = [keyOf(plant.name), keyOf(plant.scientific)].filter(Boolean)
+    if (keys.some((value) => seen.has(value))) return false
+    keys.forEach((value) => seen.add(value))
+    return true
+  })
+})()
+$('#source option[value=all]').textContent = `전체 목록 · ${allCatalog.length}개`
+const facetSelects = facetFilters.map(([id, label]) => {
+  const select = document.createElement('select')
+  select.id = `facet-${id}`
+  select.add(new Option('전체', ''))
+  for (const [value, text] of Object.entries(facetLabels[id])) select.add(new Option(text, value))
+  const wrapper = document.createElement('label')
+  wrapper.append(label, select)
+  $('#facet-controls').append(wrapper)
+  return [id, select]
+})
+const facetCache = new Map()
+function facetsFor(plant) {
+  const season = $('#season').value || '봄'
+  const cacheKey = `${season}|${plant.guideId ?? plant.id}|${plant.name}`
+  if (!facetCache.has(cacheKey)) facetCache.set(cacheKey, plantFacets(plant, findRecommendation(plant)?.profile, season))
+  return facetCache.get(cacheKey)
+}
 category.add(new Option('모든 종류', ''))
 for (const type of types) category.add(new Option(type, type))
 const headings = data.headers.slice(3)
@@ -168,7 +199,8 @@ function openDetail(plant) {
   $('#detail-meta').textContent = plant.group ?? ''
   $('#care-heading').textContent = guide.title
   renderBeginnerCard($('#detail-beginner'), plant, findRecommendation(plant)?.profile)
-  const items = { ...guide.items }
+  renderRootCard($('#detail-roots'), plant, findRecommendation(plant)?.profile)
+  const items = { ...facetSummary(facetsFor(plant)), ...guide.items }
   const season = $('#season').value
   const placements = seasonalPlacementFor(findRecommendation(plant)?.profile)
   for (const name of season ? [season] : seasons) {
@@ -190,7 +222,7 @@ function openDetail(plant) {
     link.textContent = label
     return link
   })
-  sourceLinks.push(externalLink(...toxicitySource))
+  sourceLinks.push(externalLink(...toxicitySource), externalLink(...airSource))
   $('#care-source').replaceChildren(document.createTextNode(`참고 자료 · ${guide.source}${season ? ' · 계절별 공통 기준' : ''} · `),
     ...sourceLinks.flatMap((link, index) => index ? [document.createTextNode(' · '), link] : [link]))
   const detail = $('#plant-detail')
@@ -203,9 +235,20 @@ function openDetail(plant) {
 
 function renderCatalog() {
   const search = searchable($('#search').value)
-  const entries = { indoor: indoorPlants, catalog: corePlants, extended: extraPlants, original: originals }[$('#source').value] ?? indoorPlants
+  const entries = { indoor: indoorPlants, all: allCatalog, catalog: corePlants, extended: extraPlants, original: originals }[$('#source').value] ?? indoorPlants
+  const filters = Object.fromEntries(facetSelects.map(([id, select]) => [id, select.value]))
+  const active = Object.values(filters).filter(Boolean).length
+  $('#filter-count').hidden = !active
+  $('#filter-count').textContent = `${active}개 적용`
   const matches = entries.filter((plant) => (!category.value || plant.group === category.value) &&
-    [plant.name, plant.scientific, plant.aliases].some((value) => searchable(value).includes(search)))
+    [plant.name, plant.scientific, plant.aliases].some((value) => searchable(value).includes(search)) &&
+    (!active || matchesFacets(facetsFor(plant), filters)))
+  const sort = $('#catalog-sort').value
+  if (sort === 'name') matches.sort((first, second) => first.name.localeCompare(second.name, 'ko'))
+  if (sort === 'easy' || sort === 'hard') {
+    const direction = sort === 'easy' ? 1 : -1
+    matches.sort((first, second) => direction * (facetsFor(first).difficulty - facetsFor(second).difficulty))
+  }
   const season = $('#season').value
   $('#season-note').hidden = !season
   $('#season-note').textContent = season ? `${season} 관리 · ${seasonalCare[season]}` : ''
@@ -216,8 +259,7 @@ function renderCatalog() {
     $('#count').scrollIntoView({ block: 'nearest' })
   })
   $('#catalog-list').replaceChildren(...view.map((plant) => {
-    const level = beginnerInfo(plant, findRecommendation(plant)?.profile, today)
-    const info = [plant.group, `난이도 ${level.difficultyLabel}`, level.toxic === true ? '반려동물 주의' : ''].filter(Boolean).join(' · ')
+    const info = [plant.group, ...facetTags(facetsFor(plant))].filter(Boolean).join(' · ')
     const { item, text } = row(plant.name, info, '관리 방법', () => openDetail(plant))
     const title = button(plant.name, () => openDetail(plant), '')
     title.className = 'plant-link'
@@ -610,6 +652,85 @@ function renderBeginnerCard(container, plant, profile) {
   container.replaceChildren(beginnerBadges(info), tip, element('p', info.toxicNote, 'meta'),
     ...(info.estimated ? [element('p', '난이도는 빛·습도·식물 유형 자료로 추정한 값이에요.', 'meta')] : []))
   return info
+}
+
+function rootPicture(info) {
+  const label = info.soilless ? '흙 없이 사는 식물의 짧은 뿌리 그림' : `화분 단면 그림: ${rootForms[info.form][1]}, ${rootDepths[info.depth][1]}`
+  const picture = svg('svg', { viewBox: '0 0 160 130', role: 'img', 'aria-label': label, class: 'root-picture' })
+  if (!info.soilless) {
+    picture.append(svg('path', { d: 'M28 42 L132 42 L116 126 L44 126 Z', class: 'root-pot' }),
+      svg('path', { d: 'M34 50 L126 50 L112.5 121 L47.5 121 Z', class: 'root-soil' }))
+  }
+  picture.append(svg('path', { d: 'M80 50 L80 16', class: 'root-stem' }),
+    svg('path', { d: 'M80 30 Q58 28 52 10 Q74 10 80 30 Z M80 30 Q102 28 108 10 Q86 10 80 30 Z M80 18 Q72 8 80 0 Q88 8 80 18 Z', class: 'root-leaf' }))
+  if (info.soilless) picture.append(...['M80 50 q-8 6 -10 16', 'M80 50 q1 8 0 18', 'M80 50 q8 6 10 16'].map((d) => svg('path', { d, class: 'root-line', 'stroke-width': 2 })))
+  else picture.append(...rootShapes(info).map(([tag, attributes]) => svg(tag, attributes)))
+  return picture
+}
+
+function renderRootCard(container, plant, profile) {
+  const info = rootInfo(plant, profile)
+  const heading = element('h3', '뿌리 이야기')
+  const facts = element('dl', null, 'root-facts')
+  const wetClass = { weak: 'warn', mid: 'level-2', strong: 'safe' }[info.wet]
+  const rows = [
+    ['뿌리 모양', rootForms[info.form][0],
+      info.soilless ? '나무나 바위에 몸을 붙잡는 용도로만 쓰는 짧은 뿌리예요. 물과 양분은 잎으로 마셔요.' : rootForms[info.form][2]],
+    ...(info.soilless ? [] : [
+      ['뻗는 깊이', rootDepths[info.depth][0], rootDepths[info.depth][2]],
+      ['과습', rootWets[info.wet][0], rootWets[info.wet][2], wetClass],
+      ['분갈이', rootRepots[info.repot][0], '']
+    ])
+  ]
+  for (const [term, value, explain, tone] of rows) {
+    const description = element('dd')
+    description.append(element('span', value, `badge ${tone ?? ''}`), ...(explain ? [element('p', explain)] : []))
+    facts.append(element('dt', term), description)
+  }
+  const top = element('div', null, 'root-top')
+  top.append(rootPicture(info), facts)
+  const parts = [heading, top]
+  if (info.note) {
+    const note = element('p', null, 'key-tip')
+    note.append(element('strong', '이 식물의 뿌리 포인트 '), info.note)
+    parts.push(note)
+  }
+  const actions = element('ul', null, 'root-actions')
+  for (const [title, text] of rootActions(info, rootNeed(plant, waterNeed(plant, profile, today), waterNeed(plant, profile, '2026-04-15')))) {
+    const item = element('li')
+    item.append(element('strong', title), element('span', text))
+    actions.append(item)
+  }
+  parts.push(element('h4', '이렇게 해 주세요'), actions)
+
+  const health = element('details')
+  const compare = element('dl', null, 'root-health')
+  compare.append(element('dt', '건강한 뿌리'), element('dd', rootHealth.good), element('dt', '썩은 뿌리'), element('dd', rootHealth.bad),
+    element('dt', '썩었다면'), element('dd', rootHealth.rescue))
+  const signs = element('ul')
+  signs.append(...rootHealth.signs.map((text) => element('li', text)))
+  health.append(element('summary', '뿌리가 건강한지 확인하는 법'), compare, element('p', '화분을 엎지 않고도 알 수 있는 신호', 'root-subtitle'), signs)
+
+  const words = element('details')
+  const glossary = element('dl', null, 'root-health')
+  glossary.append(...rootWords.flatMap(([word, text]) => [element('dt', word), element('dd', text)]))
+  words.append(element('summary', '직근성·천근성이 무슨 뜻인가요?'), glossary, element('p', rootWordsNote))
+
+  const links = (entries) => {
+    const list = element('ul', null, 'root-links')
+    list.append(...entries.map(([label, url, text]) => {
+      const item = element('li')
+      item.append(externalLink(label, url), element('span', text))
+      return item
+    }))
+    return list
+  }
+  const references = info.refs.length ? [element('h4', '이 식물의 뿌리를 설명한 자료'), links(info.refs)] : []
+  const guides = element('details')
+  guides.append(element('summary', '뿌리 설명이 잘 된 사이트'), links(rootGuides))
+  const source = element('p', `화분에서 키울 때를 기준으로 정리한 참고값이에요. ${info.estimated ? '이 식물의 뿌리 자료가 없어 식물 유형으로 추정했어요.'
+    : info.refs.length ? '위 자료에 없는 항목은 원예 일반 지식으로 채웠어요.' : '이 식물만 따로 설명한 자료는 아직 확인하지 못해 원예 일반 지식으로 정리했어요.'}`, 'meta')
+  container.replaceChildren(...parts, ...references, health, words, guides, source)
 }
 
 function renderFirstMonth(plant) {
@@ -1077,6 +1198,7 @@ function openOwnedDetail(plant) {
   const plans = carePlans(plant)
   $('#owned-detail-title').textContent = plant.nickname || plant.name
   renderBeginnerCard($('#beginner-summary'), plant, recommend?.profile)
+  renderRootCard($('#owned-roots'), plant, recommend?.profile)
   $('#open-diagnose').onclick = () => {
     renderDiagnosePlants()
     $('#diagnose-plant').value = plant.id
@@ -2302,7 +2424,13 @@ function refreshToday() {
 setInterval(refreshToday, 30_000)
 document.addEventListener('visibilitychange', refreshToday)
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshWeather() })
-for (const selector of ['#source', '#category', '#season', '#search']) {
+$('#reset-filters').addEventListener('click', () => {
+  for (const [, select] of facetSelects) select.value = ''
+  $('#catalog-sort').value = ''
+  catalogPage = 1
+  renderCatalog()
+})
+for (const selector of ['#source', '#category', '#season', '#search', '#catalog-sort', ...facetSelects.map(([id]) => `#facet-${id}`)]) {
   $(selector).addEventListener('input', () => {
     catalogPage = 1
     renderCatalog()

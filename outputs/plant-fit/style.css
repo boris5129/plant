@@ -461,3 +461,47 @@ summary { cursor: pointer; color: var(--green); font-weight: 700; }
 .name-suggestions [role=option] { display: grid; gap: 2px; min-height: 44px; padding: 8px 10px; border-radius: 6px; cursor: pointer; color: var(--ink); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .name-suggestions [role=option] span { color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
 .name-suggestions [role=option]:hover, .name-suggestions [role=option][aria-selected=true] { background: var(--accent-soft); }
+/* 식물 도감 분류 기준 */
+.catalog-filters { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.catalog-filters > .meta { margin: 8px 0 0; }
+.facet-controls { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 10px 0; }
+.facet-controls label, .facet-actions label { display: grid; gap: 4px; }
+.facet-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.filter-count { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--soft-green); font-size: .85em; }
+@media (max-width: 680px) { .facet-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .facet-controls { grid-template-columns: 1fr; } }
+
+/* 뿌리 이야기 */
+.root-card { margin: 12px 0 18px; padding: 14px 16px; border: 1px solid var(--line-green-2); border-radius: 10px; background: var(--tint-green); }
+.root-card h3 { margin: 0 0 8px; }
+.root-card h4 { margin: 14px 0 6px; }
+.root-top { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; align-items: start; }
+.root-picture { width: 100%; max-width: 200px; height: auto; }
+.root-pot { fill: #c9855c; }
+.root-soil { fill: #5b4334; }
+.root-stem { fill: none; stroke: #3f9a63; stroke-width: 4; stroke-linecap: round; }
+.root-leaf { fill: #4fb377; }
+.root-line { fill: none; stroke: #f0dcb8; stroke-linecap: round; }
+.root-body { fill: #f0dcb8; stroke: #c9a876; stroke-width: 1; }
+/* 흙 밖에서도 보이도록 공기뿌리 둘레에 어두운 선을 둡니다. */
+.root-picture { filter: drop-shadow(0 0 .6px #5b4334); }
+.root-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; margin: 0; }
+.root-facts dt { padding-top: 3px; font-weight: 700; white-space: nowrap; }
+.root-facts dd { margin: 0; }
+.root-facts .badge { white-space: normal; }
+.root-facts dd p { margin: 4px 0 0; }
+.root-card .key-tip { margin: 12px 0 0; color: var(--ink-2); }
+.root-actions { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.root-actions li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; }
+.root-card details { margin-top: 10px; }
+.root-card summary { min-height: 32px; font-weight: 700; cursor: pointer; }
+.root-health { margin: 6px 0; }
+.root-health dt { margin-top: 8px; font-weight: 700; }
+.root-health dd { margin: 2px 0 0; }
+.root-subtitle { margin: 12px 0 4px; font-weight: 700; }
+.root-card details ul { margin: 4px 0; padding-left: 20px; }
+@media (max-width: 560px) { .root-top { grid-template-columns: 1fr; } .root-picture { justify-self: center; max-width: 170px; } }
+.root-links { display: grid; gap: 8px; margin: 6px 0; }
+.root-card .root-links { padding: 0; list-style: none; }
+.root-links a { display: inline-block; font-weight: 700; overflow-wrap: anywhere; }
+.root-links span { display: block; }
