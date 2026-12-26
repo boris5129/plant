@@ -45,7 +45,10 @@ const rootRefs = [
   [/^(Guzmania|Vriesea|Aechmea|Neoregelia|Cryptanthus)/i, '클렘슨대', `${clemson}bromeliads/`, '흙이 젖어 있으면 뿌리가 썩기 쉬우니 물이 빨리 빠지는 흙을 쓰라고 해요.'],
   [/^Tillandsia (usneoides|ionantha)/i, '펜실베이니아주립대', 'https://extension.psu.edu/tillandsias-as-houseplants', '뿌리는 붙잡는 데만 쓰고, 물과 양분은 잎으로 흡수한다고 해요.'],
   [/^Lithops/i, '위스콘신대', `${wisc}living-stones-lithops/`, '직근이 있고 뿌리가 많아 깊이 약 8~13cm 화분을 권해요. 과습이 죽는 가장 큰 원인이라고 해요.'],
-  [/^Haworthi/i, '위스콘신대', `${wisc}haworthias-super-succulents-for-small-spaces/`, '대체로 얕은 화분이 좋지만, 뿌리가 굵은 종류는 더 깊은 화분이 필요하다고 해요.'],
+  [/^Haworthi/i, '위스콘신대', `${wisc}haworthias-super-succulents-for-small-spaces/`, '대체로 얕은 화분이 좋지만, 뿌리가 굵은 종류는 더 깊은 화분이 필요하다고 해요. 분갈이는 2~3년에 한 번 권해요.'],
+  [/^Haworthi(a|opsis) (attenuata|fasciata)/i, '펜실베이니아주립대', 'https://extension.psu.edu/zebra-plant-as-a-houseplant', '얕은 토분이 가장 좋고, 흙이 오래 젖어 있고 빛이 적으면 뿌리가 썩는다고 해요.'],
+  [/^Haworthia(?! (attenuata|fasciata))/i, '헨리 쇼 선인장·다육 협회', 'https://hscactus.org/resources/plants-of-the-month/haworthia-2006/', '길고 통통한 뿌리에 물을 저장하고, 더울 때는 뿌리가 줄어들며 몸을 흙 속으로 끌어당긴다고 해요.'],
+  [/^Haworthia (truncata|maughanii)/i, 'LLIFLE 다육식물 백과', 'https://www.llifle.com/Encyclopedia/SUCCULENTS/Family/Aloaceae/11538/Haworthia_truncata', '길고 굵은 뿌리 때문에 깊은 화분이 필요하고, 묵은 뿌리가 해마다 일부 죽어 자주 분갈이하라고 해요.'],
   [/^Crassula ovata/i, '클렘슨대', `${clemson}jade-plant/`, '화분이 꽉 찬 채로 몇 년을 잘 살고, 크면 무거운 화분이 필요하다고 해요.'],
   [/^Strelitzia reginae/i, '위스콘신대', `${wisc}bird-of-paradise-strelitzia-reginae/`, '뿌리가 두툼하고, 화분이 꽉 차야 꽃이 더 잘 핀다고 해요.'],
   [/^Cyperus alternifolius/i, '노스캐롤라이나주립대', `${ncsu}cyperus-alternifolius/`, '뿌리가 늘 젖어 있어야 하고, 물에 담가 키울 수도 있다고 해요.'],
@@ -54,14 +57,16 @@ const rootRefs = [
   [/^(Salvia rosmarinus|Rosmarinus)/i, '펜실베이니아주립대', 'https://extension.psu.edu/herb-garden-plants-rosemary', '젖은 흙에 약하고, 빨리 마르는 토분이 좋다고 해요.'],
   [/^Vaccinium/i, '오리건주립대', 'https://extension.oregonstate.edu/catalog/how-blueberry-plants-develop-grow', '가늘고 얕은 뿌리를 가졌고, 절반 이상이 겉흙 30cm 안에 있다고 해요.'],
   [/^Rhododendron/i, '클렘슨대', `${clemson}azalea-rhododendron-diseases/`, '물이 잘 안 빠지는 흙에서 뿌리썩음병이 잘 생긴다고 해요.'],
-  [/^Persea/i, '캘리포니아대', 'https://ucanr.edu/county/cooperative-extension-ventura-county/answers-frequently-asked-questions-about-avocados', '뿌리 대부분이 겉흙 20cm 안에 있다고 해요.'],
+  [/^Persea/i, '캘리포니아대', 'https://ucanr.edu/county/cooperative-extension-ventura-county/answers-frequently-asked-questions-about-avocados', '뿌리 대부분이 겉흙 20cm 안에 있고, 뿌리썩음은 물을 많이 준 경우에 더 흔하다고 해요.'],
+  [/^Persea/i, '뉴질랜드 아보카도협회', 'https://industry.nzavocado.co.nz/grow/roots/', '얕은 잔뿌리가 대부분이고 잘 부러지며 뿌리털이 없어요. 흙 속 산소가 부족하면 쉽게 상한다고 해요.'],
+  [/^Persea/i, '플로리다대', 'https://ask.ifas.ufl.edu/en/publication/MG213', '물에 잠기거나 물이 잘 안 빠지는 흙을 견디지 못한다고 해요. 화분에 오래 두면 중심 뿌리가 안쪽을 빙빙 돌 수 있다고 해요.'],
   [/^(Abelmoschus|Solanum|Capsicum|Cucumis|Cucurbita|Daucus|Raphanus|Phaseolus|Pisum|Lactuca|Spinacia|Petroselinum|Brassica oleracea|Allium sativum|Ipomoea|Fragaria)/i, ...sare]
 ]
 
 // [이름, 짧은 표시, 쉬운 설명]
 export const rootForms = {
   tap: ['직근성 (곧은 중심 뿌리)', '직근성', '당근처럼 굵은 뿌리 하나가 아래로 곧게 내려가고, 옆으로 잔뿌리가 나요. 중심 뿌리가 끊기면 회복이 더뎌요.'],
-  fibrous: ['수염뿌리·잔뿌리형', '잔뿌리형', '대파 뿌리처럼 가는 뿌리 여러 가닥이 사방으로 퍼져요. 굵은 중심 뿌리가 없어서 몇 가닥 끊겨도 비교적 잘 회복해요.'],
+  fibrous: ['수염뿌리·잔뿌리형', '잔뿌리형', '대파 뿌리처럼 가는 뿌리 여러 가닥이 사방으로 퍼져요. 물과 양분을 주로 이 잔뿌리로 마셔요.'],
   rhizome: ['뿌리줄기형 (땅속줄기)', '뿌리줄기형', '생강처럼 옆으로 기는 땅속줄기에서 새순과 잔뿌리가 나와요. 옆으로 번지며 포기가 늘어나요.'],
   bulb: ['알뿌리형 (구근)', '알뿌리형', '양파나 감자처럼 흙 속 덩어리에 물과 양분을 저장해요. 덩어리가 오래 젖어 있으면 무르기 쉬워요.'],
   storage: ['굵은 저장 뿌리형', '저장 뿌리형', '고구마처럼 통통한 뿌리에 물을 모아 둬요. 며칠 물을 걸러도 버티지만 계속 젖어 있으면 썩기 쉬워요.'],
@@ -142,7 +147,9 @@ const roots = [
   [/^Lithops/i, 'tap', 'deep', 'weak', 'sensitive', '몸은 작아도 뿌리는 길어요. 작다고 납작한 화분에 심지 말고 깊이 8~13cm쯤 되는 화분을 고르세요.'],
   [/^Sulcorebutia/i, 'tap', 'deep', 'weak', 'sensitive', '작은 몸 아래에 무처럼 굵은 뿌리가 있어요. 깊이가 있는 화분이 좋아요.'],
   [/^Adenium/i, 'storage', 'mid', 'weak', 'normal', '통통한 밑동과 뿌리가 물통이에요. 밑동이 말랑해지면 물을 멈추고 뿌리를 확인하세요.'],
-  [/^Haworthi/i, 'storage', 'shallow', 'weak', 'normal', '통통한 뿌리가 나요. 대부분 얕은 화분이 맞지만, 뿌리가 유난히 굵은 종류는 조금 더 깊은 화분에 심어 주세요.'],
+  [/^Haworthia (truncata|maughanii)/i, 'storage', 'deep', 'weak', 'normal', '굵고 긴 뿌리가 몸을 흙 속으로 끌어당겨요. 묵은 뿌리는 해마다 일부 죽으니 분갈이할 때 떼어 내세요.'],
+  [/^Haworthi(a|opsis) (attenuata|fasciata)/i, 'storage', 'shallow', 'weak', 'normal', '얕은 토분이 잘 맞아요. 천천히 자라니 2~3년에 한 번 새 흙으로 갈아 주면 충분해요.'],
+  [/^Haworthi/i, 'storage', 'shallow', 'weak', 'normal', '통통한 뿌리가 물을 저장하고, 더울 때는 줄어들며 몸을 흙 쪽으로 끌어당겨요. 대부분 얕은 화분이 맞지만, 꺼냈을 때 뿌리가 굵고 길면 조금 더 깊은 화분에 심어 주세요.'],
   [/^(Schlumbergera|Epiphyllum|Disocactus|Rhipsalis)/i, 'aerial', 'shallow', 'weak', 'snug', '사막이 아니라 숲의 나무에 붙어 사는 선인장이에요. 물 빠짐이 좋은 흙이 꼭 필요해요.'],
   [/^(Crassula|Kalanchoe|Aloe)/i, 'fibrous', 'shallow', 'weak', 'snug', '뿌리에 비해 위쪽이 무거워 넘어지기 쉬워요. 낮고 무거운 화분이 좋아요.'],
   [/^(Echeveria|Sedum|Aeonium|Pachyveria|Conophytum|Opuntia|Echinocactus|Portulaca|Euphorbia)/i, 'fibrous', 'shallow', 'weak', 'normal'],
@@ -178,7 +185,7 @@ const roots = [
   [/^(Rhododendron|Vaccinium)/i, 'fibrous', 'shallow', 'weak', 'normal', '머리카락처럼 가는 뿌리가 겉흙 가까이에 있어요. 바싹 말라도, 물에 잠겨도 금방 상하니 겉흙을 살짝 촉촉하게 두세요.'],
   [/^(Camellia)/i, 'fibrous', 'shallow', 'weak', 'sensitive'],
   [/^(Gardenia|Citrus)/i, 'fibrous', 'shallow', 'weak', 'normal', '물을 빨아들이는 잔뿌리가 겉흙 가까이에 많아요. 겉흙을 깊게 파거나 긁지 마세요.'],
-  [/^Persea/i, 'fibrous', 'shallow', 'weak', 'sensitive', '씨앗에서 갓 난 싹은 중심 뿌리가 먼저 내려가고, 자라면서 얕은 잔뿌리로 물을 마셔요. 과습에 특히 약해요.'],
+  [/^Persea/i, 'fibrous', 'shallow', 'weak', 'sensitive', '씨앗에서 난 싹은 중심 뿌리가 먼저 내려가고, 물은 주로 얕은 잔뿌리로 마셔요. 잔뿌리가 잘 부러지니 살살 다루고, 뿌리가 화분 안을 빙빙 돌기 전에 옮겨 주세요.'],
   [/^Hydrangea/i, 'fibrous', 'shallow', 'mid', 'normal', '뿌리가 얕아 여름에 금방 말라요. 겉흙을 바크로 덮어 주면 좋아요.'],
   [/^(Rosa|Vitis)/i, 'fibrous', 'deep', 'weak', 'normal', '깊은 화분일수록 여름을 잘 버텨요.'],
   [/^Fragaria/i, 'fibrous', 'shallow', 'weak', 'normal', '잎이 모여 나는 가운데 부분(관부)을 흙에 묻지 마세요.'],
@@ -224,7 +231,9 @@ export function rootInfo(plant, profile) {
   const [form, depth, wet, repot, note = ''] = match ? match.slice(1)
     : groupDefaults[plant?.group ?? profile?.group] ?? climateDefaults[climateFor(plant).key] ?? ['fibrous', 'mid', 'mid', 'normal']
   const refs = rootRefs.filter(([science]) => science.test(scientific)).map(([, label, url, text]) => [label, url, text])
-  return { form, depth, wet, repot, note, refs, estimated: !match, soilless: /^Tillandsia (usneoides|ionantha)/i.test(scientific) }
+  // 씨앗에서 키운 아보카도는 잔뿌리가 얕아도 중심 뿌리가 내려가므로 낮은 화분을 권하지 않습니다.
+  const pot = /^Persea/i.test(scientific) ? '배수 구멍이 있는 보통 깊이의 화분을 고르세요. 지금 뿌리 덩어리보다 한 치수만 큰 것이 좋아요. 너무 크면 흙이 오래 젖어 있어요.' : ''
+  return { form, depth, wet, repot, note, refs, pot, estimated: !match, soilless: /^Tillandsia (usneoides|ionantha)/i.test(scientific) }
 }
 
 const potTips = {
@@ -258,7 +267,7 @@ export function rootActions(info, need = 'mid') {
   ]
   const aerialOnly = info.form === 'aerial'
   return [
-    ['화분', info.form === 'tap' && info.depth !== 'deep'
+    ['화분', info.pot ? info.pot : info.form === 'tap' && info.depth !== 'deep'
       ? '중심 뿌리가 곧게 내려갈 수 있도록 바닥이 납작한 접시형 화분은 피하고, 어느 정도 깊이가 있는 화분을 고르세요.'
       : aerialOnly ? '식물에 비해 작은 화분을 쓰고, 흙 대신 바크나 틈이 많은 흙을 쓰세요. 큰 화분은 속이 잘 마르지 않아요.'
         : potTips[info.depth]],
