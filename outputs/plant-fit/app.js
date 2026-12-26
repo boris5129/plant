@@ -12,7 +12,7 @@ import { pestGuide, pestKinds, causeToPest, pestSafety } from './pests.js'
 import { koreanCities, nearestCity, weatherAlerts, mergeAlerts, forecastSummary, isStale, fetchForecast } from './weather.js'
 import { suggestPlants } from './extras.js'
 import { plantFacets, matchesFacets, facetTags, facetSummary, facetFilters, facetLabels, airSource } from './plant-traits.js'
-import { rootInfo, rootForms, rootDepths, rootWets, rootRepots, rootActions, rootShapes, rootHealth, rootWords, rootWordsNote, rootSources } from './roots.js'
+import { rootInfo, rootNeed, rootForms, rootDepths, rootWets, rootRepots, rootActions, rootShapes, rootHealth, rootWords, rootWordsNote, rootGuides } from './roots.js'
 import { beginnerInfo, toxicitySource, waterNeed, soilMethod, soilStates, wateringBasics, firstMonthSteps, plantDay, symptoms, diagnose, recommendQuestions, recommendPlants } from './beginner.js'
 
 const $ = (selector) => document.querySelector(selector)
@@ -222,7 +222,7 @@ function openDetail(plant) {
     link.textContent = label
     return link
   })
-  sourceLinks.push(externalLink(...toxicitySource), externalLink(...airSource), ...rootSources.map((link) => externalLink(...link)))
+  sourceLinks.push(externalLink(...toxicitySource), externalLink(...airSource))
   $('#care-source').replaceChildren(document.createTextNode(`참고 자료 · ${guide.source}${season ? ' · 계절별 공통 기준' : ''} · `),
     ...sourceLinks.flatMap((link, index) => index ? [document.createTextNode(' · '), link] : [link]))
   const detail = $('#plant-detail')
@@ -696,7 +696,7 @@ function renderRootCard(container, plant, profile) {
     parts.push(note)
   }
   const actions = element('ul', null, 'root-actions')
-  for (const [title, text] of rootActions(info)) {
+  for (const [title, text] of rootActions(info, rootNeed(plant, waterNeed(plant, profile, today), waterNeed(plant, profile, '2026-04-15')))) {
     const item = element('li')
     item.append(element('strong', title), element('span', text))
     actions.append(item)
@@ -716,8 +716,21 @@ function renderRootCard(container, plant, profile) {
   glossary.append(...rootWords.flatMap(([word, text]) => [element('dt', word), element('dd', text)]))
   words.append(element('summary', '직근성·천근성이 무슨 뜻인가요?'), glossary, element('p', rootWordsNote))
 
-  const source = element('p', `${info.estimated ? '이 식물의 뿌리 자료가 없어 식물 유형으로 추정했어요. ' : ''}화분에서 키울 때를 기준으로 정리한 참고값이에요.`, 'meta')
-  container.replaceChildren(...parts, health, words, source)
+  const links = (entries) => {
+    const list = element('ul', null, 'root-links')
+    list.append(...entries.map(([label, url, text]) => {
+      const item = element('li')
+      item.append(externalLink(label, url), element('span', text))
+      return item
+    }))
+    return list
+  }
+  const references = info.refs.length ? [element('h4', '이 식물의 뿌리를 설명한 자료'), links(info.refs)] : []
+  const guides = element('details')
+  guides.append(element('summary', '뿌리 설명이 잘 된 사이트'), links(rootGuides))
+  const source = element('p', `화분에서 키울 때를 기준으로 정리한 참고값이에요. ${info.estimated ? '이 식물의 뿌리 자료가 없어 식물 유형으로 추정했어요.'
+    : info.refs.length ? '위 자료에 없는 항목은 원예 일반 지식으로 채웠어요.' : '이 식물만 따로 설명한 자료는 아직 확인하지 못해 원예 일반 지식으로 정리했어요.'}`, 'meta')
+  container.replaceChildren(...parts, ...references, health, words, guides, source)
 }
 
 function renderFirstMonth(plant) {
@@ -1243,7 +1256,6 @@ function openOwnedDetail(plant) {
     return [term, content]
   }))
   $('#owned-care-source').textContent = recommend ? `기본 추천 자료 · ${recommend.source}` : '확인된 종별 추천값이 없습니다. 관리 내용을 직접 입력할 수 있습니다.'
-  $('#owned-care-source').append(' · 뿌리 자료 · ', ...rootSources.flatMap(([label, url], index) => [...(index ? [' · '] : []), externalLink(label, url)]))
   renderClimatePanel(plant)
   $('#watering-status').textContent = ''
   renderRoutines(plant, plans)

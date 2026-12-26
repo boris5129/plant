@@ -3,12 +3,59 @@
 // 화분에서 키우는 상태가 기준입니다. 땅에 심으면 더 깊고 넓게 뻗을 수 있습니다.
 import { climateFor } from './plant-climate.js'
 
-export const rootSources = [
-  ['뿌리 모양 구분 · LibreTexts 식물학', 'https://bio.libretexts.org/Bookshelves/Botany/Botany_in_Hawaii_(Daniela_Dutra_Elliott_and_Paula_Mejia_Velasquez)/02%3A_Roots/2.01%3A_Types_of_root_systems'],
-  ['과습과 뿌리 · 메릴랜드대 Extension', 'https://extension.umd.edu/resource/overwatered-indoor-plants'],
-  ['뿌리썩음 구별 · 아이오와주립대 Extension', 'https://yardandgarden.extension.iastate.edu/article/2014/02-14/rootrot.html'],
-  ['분갈이 방법 · 농촌진흥청', 'https://rda.go.kr/webzine/2023/02/sub3-5.html'],
-  ['채소 뿌리 깊이 · SARE', 'https://projects.sare.org/wp-content/uploads/944820osa-43c-vegetable-characteristics.pdf']
+// 뿌리 설명이 잘 된 사이트. [이름, 주소, 무엇을 볼 수 있는지]
+export const rootGuides = [
+  ['농촌진흥청 농사로 · 실내정원 물 관리하기 (영상)', 'https://www.nongsaro.go.kr/portal/ps/psb/psby/vodPlay.ps?mvpNo=683', '물이 많아 뿌리가 상했을 때 확인하고 고치는 법을 영상으로 알려 줘요.'],
+  ['경기도농업기술원 · 나만의 반려식물 키우기 매뉴얼 (PDF)', 'https://nongup.gg.go.kr/wp-content/uploads/sites/2/2026/03/%EB%82%98%EB%A7%8C%EC%9D%98-%EB%B0%98%EB%A0%A4%EC%8B%9D%EB%AC%BC-%ED%82%A4%EC%9A%B0%EA%B8%B0-%EB%A7%A4%EB%89%B4%EC%96%BC.pdf', '뿌리가 숨 쉬는 물주기, 화분 크기 고르기, 분갈이 신호를 정리했어요.'],
+  ['농촌진흥청 · 분갈이 방법', 'https://rda.go.kr/webzine/2023/02/sub3-5.html', '썩은 뿌리와 엉킨 뿌리를 어떻게 다루는지 순서대로 볼 수 있어요.'],
+  ['미네소타대 · 뿌리의 종류 (영어, 그림 있음)', 'https://open.lib.umn.edu/horticulture/chapter/3-3-roots/', '직근과 수염뿌리의 차이를 그림으로 비교해요.'],
+  ['오리건주립대 · 식물의 뿌리와 땅속줄기 (영어)', 'https://extension.oregonstate.edu/catalog/em-9904-vegetative-plant-parts', '뿌리줄기, 알뿌리, 덩이줄기가 어떻게 다른지 설명해요.'],
+  ['메릴랜드대 · 물을 너무 많이 준 실내식물 (영어)', 'https://extension.umd.edu/resource/overwatered-indoor-plants', '과습이 왜 뿌리를 상하게 하는지, 어떤 증상이 나타나는지 알려 줘요.'],
+  ['아이오와주립대 · 실내식물 뿌리썩음 (영어)', 'https://yardandgarden.extension.iastate.edu/article/2014/02-14/rootrot.html', '건강한 뿌리와 썩은 뿌리를 구별하는 법이 나와요.']
+]
+
+const wisc = 'https://hort.extension.wisc.edu/articles/'
+const clemson = 'https://hgic.clemson.edu/factsheet/'
+const ncsu = 'https://plants.ces.ncsu.edu/plants/'
+const nongsaro = (id) => `https://www.nongsaro.go.kr/portal/ps/psz/psza/contentSub.ps?menuId=PS00376&cntntsNo=${id}&totalSearchYn=Y`
+const sare = ['SARE 채소 특성표', 'https://projects.sare.org/wp-content/uploads/944820osa-43c-vegetable-characteristics.pdf', '채소별 뿌리 깊이를 얕음·중간·깊음으로 나눈 표예요.']
+
+// 식물별 근거 자료. [학명 정규식, 기관, 주소, 자료에서 확인한 뿌리 내용]. 직접 읽고 확인한 것만 넣습니다.
+const rootRefs = [
+  [/^Monstera/i, '위스콘신대', `${wisc}monstera-deliciosa/`, '긴 공기뿌리가 나와 나무에 붙어 올라가고, 너무 젖으면 뿌리가 썩을 수 있다고 해요.'],
+  [/^Epipremnum/i, '위스콘신대', `${wisc}pothos-epipremmum-aureum/`, '벽에 달라붙는 공기뿌리가 있고, 뿌리썩음은 대부분 과습 때문이라고 해요.'],
+  [/^Philodendron/i, '클렘슨대', `${clemson}philodendron-pothos-monstera/`, '흙은 촉촉하되 질척하지 않게 하고, 물에 담가 두지 말라고 해요.'],
+  [/^Spathiphyllum/i, '클렘슨대', `${clemson}peace-lily/`, '화분이 약간 꽉 찬 것을 좋아하고, 너무 큰 화분은 뿌리썩음을 부른다고 해요.'],
+  [/^Chlorophytum/i, '위스콘신대', `${wisc}spider-plant-chlorophytum-comosum/`, '두툼한 뿌리에 물을 저장하고, 과습하면 뿌리가 썩을 수 있다고 해요.'],
+  [/^(Dracaena|Sansevieria) (trifasciata|angolensis|stuckyi)|^Sansevieria/i, '펜실베이니아주립대', 'https://extension.psu.edu/snake-plants-as-houseplants', '과습으로 인한 뿌리썩음이 흔하고, 화분이 꽉 차도 잘 견딘다고 해요.'],
+  [/^(Dracaena|Sansevieria) trifasciata/i, '농촌진흥청 농사로', nongsaro(19448), '과습하지 않아도 10℃ 이하에서는 썩을 수 있다고 해요.'],
+  [/^Zamioculcas/i, '농촌진흥청 농사로', nongsaro(13186), '수분이 많은 땅속줄기를 가졌고, 과습한 채 추워지면 뿌리가 썩기 쉽다고 해요.'],
+  [/^Zamioculcas/i, '클렘슨대', `${clemson}zz-plant/`, '뿌리줄기에 물을 저장해 가뭄에 강하니, 흙이 완전히 마른 뒤 물을 주라고 해요.'],
+  [/^Dracaena sanderiana/i, '클렘슨대', 'https://hgic.clemson.edu/how-to-grow-and-care-for-lucky-bamboo-dracaena-sanderiana/', '물과 흙 어디에서나 키울 수 있고, 물은 매주 갈아 주라고 해요.'],
+  [/^Alocasia/i, '노스캐롤라이나주립대', `${ncsu}alocasia/`, '알뿌리를 캐서 겨울에 보관할 수 있고, 과습하면 뿌리가 썩을 수 있다고 해요.'],
+  [/^(Goeppertia|Calathea) makoyana/i, '노스캐롤라이나주립대', `${ncsu}goeppertia-makoyana/`, '뿌리줄기로 포기를 나눌 수 있고, 젖은 흙을 견디지 못한다고 해요.'],
+  [/^Peperomia argyreia|^Peperomia sandersii/i, '노스캐롤라이나주립대', `${ncsu}peperomia-argyraea/`, '화분이 꽉 찬 것을 좋아하고, 과습하면 뿌리가 금방 썩는다고 해요.'],
+  [/^Hoya/i, '클렘슨대', `${clemson}indoor-plants-waxflowers-hoya/`, '과습과 너무 큰 화분이 뿌리썩음의 큰 원인이라고 해요.'],
+  [/^(Saintpaulia|Streptocarpus ionanthus)/i, '미네소타대', 'https://extension.umn.edu/houseplants/african-violets', '뿌리가 가늘고, 과습으로 인한 뿌리썩음이 죽는 가장 흔한 원인 중 하나라고 해요. 분갈이는 1년에 한 번 권해요.'],
+  [/^Schlumbergera/i, '미네소타대', 'https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/holiday-cacti', '화분이 약간 꽉 차야 꽃이 잘 피고, 젖은 흙에서는 뿌리가 썩기 쉽다고 해요.'],
+  [/^(Chamaedorea|Chrysalidocarpus|Dypsis|Howea|Phoenix|Caryota|Rhapis)/i, '클렘슨대', `${clemson}indoor-palms/`, '뿌리가 약해 분갈이 때 다치기 쉽고, 뿌리가 화분에 꽉 찬 상태를 좋아한다고 해요.'],
+  [/^Platycerium/i, '위스콘신대', `${wisc}staghorn-fern-platycerium-bifurcatum/`, '나무에 붙어 살고, 갈색 덮개잎이 뿌리를 보호하니 떼지 말라고 해요.'],
+  [/^(Davallia|Phlebodium|Microsorum|Nephrolepis|Adiantum|Asplenium|Pteris)/i, '클렘슨대', `${clemson}indoor-ferns/`, '실내 고사리 종류별로 흙을 얼마나 촉촉하게 둘지 알려 주고, 화분에 물이 고이면 뿌리가 상한다고 해요.'],
+  [/^(Phalaenopsis|Dendrobium|Cattleya|Oncidium|Cymbidium|Paphiopedilum)/i, '아이오와주립대', 'https://yardandgarden.extension.iastate.edu/how-to/how-repot-orchid', '화분 크기는 잎이 아니라 뿌리 덩어리에 맞추고, 물러진 뿌리는 잘라 내라고 해요.'],
+  [/^(Guzmania|Vriesea|Aechmea|Neoregelia|Cryptanthus)/i, '클렘슨대', `${clemson}bromeliads/`, '흙이 젖어 있으면 뿌리가 썩기 쉬우니 물이 빨리 빠지는 흙을 쓰라고 해요.'],
+  [/^Tillandsia (usneoides|ionantha)/i, '펜실베이니아주립대', 'https://extension.psu.edu/tillandsias-as-houseplants', '뿌리는 붙잡는 데만 쓰고, 물과 양분은 잎으로 흡수한다고 해요.'],
+  [/^Lithops/i, '위스콘신대', `${wisc}living-stones-lithops/`, '직근이 있고 뿌리가 많아 깊이 약 8~13cm 화분을 권해요. 과습이 죽는 가장 큰 원인이라고 해요.'],
+  [/^Haworthi/i, '위스콘신대', `${wisc}haworthias-super-succulents-for-small-spaces/`, '대체로 얕은 화분이 좋지만, 뿌리가 굵은 종류는 더 깊은 화분이 필요하다고 해요.'],
+  [/^Crassula ovata/i, '클렘슨대', `${clemson}jade-plant/`, '화분이 꽉 찬 채로 몇 년을 잘 살고, 크면 무거운 화분이 필요하다고 해요.'],
+  [/^Strelitzia reginae/i, '위스콘신대', `${wisc}bird-of-paradise-strelitzia-reginae/`, '뿌리가 두툼하고, 화분이 꽉 차야 꽃이 더 잘 핀다고 해요.'],
+  [/^Cyperus alternifolius/i, '노스캐롤라이나주립대', `${ncsu}cyperus-alternifolius/`, '뿌리가 늘 젖어 있어야 하고, 물에 담가 키울 수도 있다고 해요.'],
+  [/^(Acorus gramineus|Zantedeschia aethiopica|Mentha)/i, '클렘슨대', `${clemson}plants-for-damp-or-wet-areas/`, '습하거나 젖은 땅에 심을 만한 식물로 소개해요.'],
+  [/^Lavandula/i, '노스캐롤라이나주립대', `${ncsu}lavandula/`, '흙이 너무 젖으면 뿌리가 썩으니 물이 아주 잘 빠지는 흙에 심으라고 해요.'],
+  [/^(Salvia rosmarinus|Rosmarinus)/i, '펜실베이니아주립대', 'https://extension.psu.edu/herb-garden-plants-rosemary', '젖은 흙에 약하고, 빨리 마르는 토분이 좋다고 해요.'],
+  [/^Vaccinium/i, '오리건주립대', 'https://extension.oregonstate.edu/catalog/how-blueberry-plants-develop-grow', '가늘고 얕은 뿌리를 가졌고, 절반 이상이 겉흙 30cm 안에 있다고 해요.'],
+  [/^Rhododendron/i, '클렘슨대', `${clemson}azalea-rhododendron-diseases/`, '물이 잘 안 빠지는 흙에서 뿌리썩음병이 잘 생긴다고 해요.'],
+  [/^Persea/i, '캘리포니아대', 'https://ucanr.edu/county/cooperative-extension-ventura-county/answers-frequently-asked-questions-about-avocados', '뿌리 대부분이 겉흙 20cm 안에 있다고 해요.'],
+  [/^(Abelmoschus|Solanum|Capsicum|Cucumis|Cucurbita|Daucus|Raphanus|Phaseolus|Pisum|Lactuca|Spinacia|Petroselinum|Brassica oleracea|Allium sativum|Ipomoea|Fragaria)/i, ...sare]
 ]
 
 // [이름, 짧은 표시, 쉬운 설명]
@@ -51,20 +98,20 @@ const roots = [
   [/^Caladium/i, 'bulb', 'shallow', 'weak', 'normal', '겨울에 잎이 지고 알뿌리로 쉬어요. 쉬는 동안에는 물을 거의 주지 마세요.'],
   [/^Zantedeschia aethiopica/i, 'rhizome', 'mid', 'strong', 'normal', '물가에서 자라는 칼라라 젖은 흙도 견뎌요. 색깔 있는 다른 칼라는 과습에 약하니 구별해 주세요.'],
   [/^Zantedeschia/i, 'bulb', 'mid', 'weak', 'normal'],
-  [/^Zamioculcas/i, 'rhizome', 'shallow', 'weak', 'snug', '흙 속에 감자처럼 생긴 덩어리가 있어 물을 저장해요. 그래서 물을 자주 주면 오히려 썩어요.'],
+  [/^Zamioculcas/i, 'rhizome', 'shallow', 'weak', 'snug', '흙 속에 감자처럼 생긴 덩어리가 있어 물을 저장해요. 물을 자주 주거나, 젖은 채로 추워지면 썩기 쉬워요.'],
   [/^Anthurium/i, 'aerial', 'shallow', 'weak', 'normal', '굵은 뿌리가 흙 위로 드러나기도 해요. 바크나 펄라이트를 넉넉히 섞은 흙이 좋아요.'],
   [/^Spathiphyllum/i, 'fibrous', 'shallow', 'mid', 'snug', '촉촉한 흙을 좋아하지만 고인 물은 싫어해요. 뿌리가 상해도 잎이 처지니, 처졌을 때는 흙이 말랐는지 먼저 만져 보세요.'],
   [/^Aglaonema/i, 'fibrous', 'shallow', 'mid', 'snug'],
   [/^Dieffenbachia/i, 'fibrous', 'mid', 'mid', 'normal'],
-  [/^(Dracaena|Sansevieria) (trifasciata|angolensis|stuckyi|cylindrica)|^Sansevieria/i, 'rhizome', 'shallow', 'weak', 'snug', '굵은 땅속줄기가 옆으로 뻗으며 새 촉이 나와요. 낮고 무거운 화분이 잘 넘어지지 않아요.'],
+  [/^(Dracaena|Sansevieria) (trifasciata|angolensis|stuckyi|cylindrica)|^Sansevieria/i, 'rhizome', 'shallow', 'weak', 'snug', '굵은 땅속줄기가 옆으로 뻗으며 새 촉이 나와요. 낮고 무거운 화분이 좋고, 10°C 아래로 추워지면 썩기 쉬우니 겨울에는 더 말려 주세요.'],
   [/^Dracaena sanderiana/i, 'fibrous', 'mid', 'strong', 'normal', '물에 꽂아 키울 수 있을 만큼 물에 강해요. 물에서 키우면 일주일에 한 번쯤 물을 갈아 주세요.'],
   [/^Dracaena/i, 'fibrous', 'mid', 'weak', 'normal', '뿌리가 주황빛을 띠는 경우가 많아요. 만졌을 때 단단하면 건강한 뿌리예요.'],
-  [/^(Goeppertia|Calathea|Ctenanthe|Stromanthe|Maranta)/i, 'rhizome', 'shallow', 'mid', 'normal', '뿌리가 가늘고 얕아 바싹 마르는 것도, 흠뻑 젖어 있는 것도 싫어해요. 살짝 촉촉한 상태가 좋아요.'],
+  [/^(Goeppertia|Calathea|Ctenanthe|Stromanthe|Maranta)/i, 'rhizome', 'shallow', 'weak', 'normal', '뿌리가 가늘고 얕아 바싹 마르는 것도, 흠뻑 젖어 있는 것도 싫어해요. 살짝 촉촉한 상태가 좋아요.'],
   [/^Ficus (pumila|thunbergii)/i, 'climber', 'shallow', 'mid', 'normal'],
   [/^Ficus carica/i, 'fibrous', 'mid', 'weak', 'normal', '뿌리가 옆으로 힘차게 뻗어요. 화분에서 뿌리 자리를 조금 좁게 두면 열매가 더 잘 맺히기도 해요.'],
   [/^Ficus/i, 'fibrous', 'mid', 'weak', 'snug', '뿌리가 튼튼하고 빨리 자라 배수 구멍으로 나오기도 해요. 그때가 분갈이 신호예요.'],
   [/^Rhapis/i, 'rhizome', 'mid', 'mid', 'sensitive', '땅속줄기로 포기가 늘어나요. 포기를 나눌 때가 아니면 뿌리를 건드리지 마세요.'],
-  [/^(Chamaedorea|Chrysalidocarpus|Dypsis|Howea|Phoenix|Caryota)/i, 'fibrous', 'mid', 'mid', 'sensitive', '야자는 굵은 중심 뿌리가 없는 대신 끊긴 뿌리가 더디게 회복해요. 분갈이할 때 뿌리를 자르거나 풀지 마세요.'],
+  [/^(Chamaedorea|Chrysalidocarpus|Dypsis|Howea|Phoenix|Caryota)/i, 'fibrous', 'mid', 'mid', 'sensitive', '야자 뿌리는 약해서 잘 다쳐요. 화분이 꽉 찬 것도 좋아하니 2~3년에 한 번, 뿌리를 풀지 말고 그대로 옮기세요.'],
   [/^Pachira/i, 'fibrous', 'mid', 'mid', 'normal', '자연에서는 물가에 살지만, 화분에서는 통통한 줄기 밑동이 과습으로 물러지기 쉬워요. 밑동을 눌러 단단한지 확인하세요.'],
   [/^(Platycerium)/i, 'aerial', 'shallow', 'weak', 'normal', '뿌리는 갈색 덮개잎 뒤에 숨어 있어요. 덮개잎은 시든 잎이 아니니 떼지 마세요.'],
   [/^(Asplenium|Lemmaphyllum)/i, 'aerial', 'shallow', 'weak', 'normal'],
@@ -73,7 +120,7 @@ const roots = [
   [/^(Nephrolepis|Pteris|Hemionitis|Cyrtomium|Rumohra)/i, 'rhizome', 'shallow', 'mid', 'normal', '검고 가는 뿌리가 정상이에요. 색만 보고 썩었다고 생각하지 말고, 만져서 단단한지 확인하세요.'],
   [/^Selaginella/i, 'fibrous', 'shallow', 'mid', 'normal'],
   [/^Hedera/i, 'climber', 'shallow', 'mid', 'normal', '줄기의 짧은 뿌리로 벽에 달라붙어요. 벽지나 페인트가 상할 수 있으니 떨어뜨려 두세요.'],
-  [/^Chlorophytum/i, 'storage', 'mid', 'mid', 'snug', '하얗고 통통한 뿌리가 물 주머니예요. 흙 위로 밀고 올라오면 분갈이할 때예요.'],
+  [/^Chlorophytum/i, 'storage', 'mid', 'mid', 'snug', '하얗고 통통한 뿌리가 물 주머니예요. 빨리 자라서 뿌리가 흙 위로 밀고 올라오면 분갈이할 때예요.'],
   [/^Aspidistra/i, 'rhizome', 'shallow', 'mid', 'sensitive', '천천히 자라고 뿌리를 건드리는 것을 싫어해요. 몇 년 그대로 두어도 괜찮아요.'],
   [/^(Hoya)/i, 'climber', 'shallow', 'weak', 'snug', '화분이 꽉 차야 꽃이 잘 피는 편이에요. 줄기에서 난 뿌리는 그대로 두세요.'],
   [/^Peperomia/i, 'fibrous', 'shallow', 'weak', 'snug', '뿌리가 작고 가늘어요. 식물 크기보다 작다 싶은 화분이 오히려 안전해요.'],
@@ -82,7 +129,8 @@ const roots = [
   [/^(Senecio|Curio|Pilea|Gynura)/i, 'fibrous', 'shallow', 'weak', 'normal'],
   [/^(Fittonia|Hypoestes|Soleirolia|Glecoma|Saxifraga|Muehlenbeckia|Tolmiea|Tradescantia|Zebrina|Rhoeo|Acalypha|Impatiens|Aphelandra)/i, 'fibrous', 'shallow', 'mid', 'normal'],
   [/^Begonia rex/i, 'rhizome', 'shallow', 'weak', 'snug', '흙 표면을 기는 통통한 줄기에서 뿌리가 나와요. 줄기를 깊이 묻지 마세요.'],
-  [/^(Begonia|Saintpaulia|Streptocarpus)/i, 'fibrous', 'shallow', 'weak', 'snug', '뿌리가 아주 가늘어요. 작은 화분에 심고, 물은 흙이 살짝 마른 뒤에 주세요.'],
+  [/^(Saintpaulia|Streptocarpus)/i, 'fibrous', 'shallow', 'weak', 'normal', '뿌리가 아주 가늘어요. 작은 화분에 심고, 1년에 한 번쯤 새 흙으로 갈아 주세요.'],
+  [/^Begonia/i, 'fibrous', 'shallow', 'weak', 'snug', '뿌리가 아주 가늘어요. 작은 화분에 심고, 물은 흙이 살짝 마른 뒤에 주세요.'],
   [/^(Phalaenopsis|Aerides)/i, 'aerial', 'shallow', 'weak', 'snug', '뿌리가 은빛이면 마른 것, 초록이면 물을 머금은 거예요. 화분 밖으로 나온 뿌리는 자르지 마세요.'],
   [/^(Dendrobium|Cattleya|Oncidium)/i, 'aerial', 'shallow', 'weak', 'snug', '통통한 줄기 밑동에 물을 저장해요. 일반 흙 말고 바크나 수태에 심어 주세요.'],
   [/^Cymbidium/i, 'storage', 'mid', 'weak', 'snug', '굵고 하얀 뿌리라 폭이 좁고 깊은 난 화분에 많이 심어요.'],
@@ -94,7 +142,7 @@ const roots = [
   [/^Lithops/i, 'tap', 'deep', 'weak', 'sensitive', '몸은 작아도 뿌리는 길어요. 작다고 납작한 화분에 심지 말고 깊이 8~13cm쯤 되는 화분을 고르세요.'],
   [/^Sulcorebutia/i, 'tap', 'deep', 'weak', 'sensitive', '작은 몸 아래에 무처럼 굵은 뿌리가 있어요. 깊이가 있는 화분이 좋아요.'],
   [/^Adenium/i, 'storage', 'mid', 'weak', 'normal', '통통한 밑동과 뿌리가 물통이에요. 밑동이 말랑해지면 물을 멈추고 뿌리를 확인하세요.'],
-  [/^Haworthi/i, 'storage', 'shallow', 'weak', 'normal', '통통한 뿌리가 나요. 오래된 뿌리는 저절로 마르니 분갈이할 때 떼어 내면 돼요.'],
+  [/^Haworthi/i, 'storage', 'shallow', 'weak', 'normal', '통통한 뿌리가 나요. 대부분 얕은 화분이 맞지만, 뿌리가 유난히 굵은 종류는 조금 더 깊은 화분에 심어 주세요.'],
   [/^(Schlumbergera|Epiphyllum|Disocactus|Rhipsalis)/i, 'aerial', 'shallow', 'weak', 'snug', '사막이 아니라 숲의 나무에 붙어 사는 선인장이에요. 물 빠짐이 좋은 흙이 꼭 필요해요.'],
   [/^(Crassula|Kalanchoe|Aloe)/i, 'fibrous', 'shallow', 'weak', 'snug', '뿌리에 비해 위쪽이 무거워 넘어지기 쉬워요. 낮고 무거운 화분이 좋아요.'],
   [/^(Echeveria|Sedum|Aeonium|Pachyveria|Conophytum|Opuntia|Echinocactus|Portulaca|Euphorbia)/i, 'fibrous', 'shallow', 'weak', 'normal'],
@@ -107,7 +155,7 @@ const roots = [
   [/^Eucalyptus/i, 'tap', 'deep', 'mid', 'sensitive', '뿌리를 다치면 갑자기 마를 수 있어요. 어릴 때 넉넉히 깊은 화분으로 옮기고 이후에는 덜 건드리세요.'],
   [/^Araucaria/i, 'tap', 'deep', 'mid', 'sensitive'],
   [/^Sophora/i, 'fibrous', 'mid', 'weak', 'sensitive'],
-  [/^(Salvia rosmarinus|Rosmarinus)/i, 'tap', 'deep', 'weak', 'sensitive', '건조한 바닷가 언덕이 고향이라 젖은 흙을 가장 싫어해요. 깊은 토분에 물 빠짐 좋은 흙으로 심어 주세요.'],
+  [/^(Salvia rosmarinus|Rosmarinus)/i, 'tap', 'deep', 'weak', 'sensitive', '건조한 바닷가 언덕이 고향이라 젖은 흙을 가장 싫어해요. 깊은 토분에 물 빠짐 좋은 흙으로 심어 주세요. 꺾꽂이로 키운 모종은 잔뿌리가 더 많아요.'],
   [/^Lavandula/i, 'fibrous', 'mid', 'weak', 'sensitive', '장마철 과습으로 가장 많이 죽어요. 통풍이 되는 토분을 추천해요.'],
   [/^(Thymus|Origanum|Pelargonium|Plectranthus)/i, 'fibrous', 'shallow', 'weak', 'normal'],
   [/^Mentha/i, 'rhizome', 'shallow', 'strong', 'normal', '땅속줄기가 옆으로 아주 빠르게 번져요. 다른 식물과 한 화분에 심지 마세요.'],
@@ -175,7 +223,8 @@ export function rootInfo(plant, profile) {
   const match = scientific ? roots.find(([science]) => science.test(scientific)) : null
   const [form, depth, wet, repot, note = ''] = match ? match.slice(1)
     : groupDefaults[plant?.group ?? profile?.group] ?? climateDefaults[climateFor(plant).key] ?? ['fibrous', 'mid', 'mid', 'normal']
-  return { form, depth, wet, repot, note, estimated: !match, soilless: /^Tillandsia (usneoides|ionantha)/i.test(scientific) }
+  const refs = rootRefs.filter(([science]) => science.test(scientific)).map(([, label, url, text]) => [label, url, text])
+  return { form, depth, wet, repot, note, refs, estimated: !match, soilless: /^Tillandsia (usneoides|ionantha)/i.test(scientific) }
 }
 
 const potTips = {
@@ -184,13 +233,24 @@ const potTips = {
   deep: '너비보다 높이가 있는 깊은 화분을 고르세요. 바닥에 배수 구멍이 꼭 있어야 해요.'
 }
 const waterTips = {
-  weak: '물을 준 뒤 화분 속까지 말랐는지 나무젓가락으로 확인하고 다음 물을 주세요. 펄라이트나 마사토를 섞으면 흙이 빨리 말라요.',
+  weak: {
+    low: '물을 준 뒤 화분 속까지 말랐는지 나무젓가락으로 확인하고 다음 물을 주세요. 펄라이트나 마사토를 섞으면 흙이 빨리 말라요.',
+    mid: '손가락을 2~3cm 넣어 보고 말랐을 때만 흠뻑 주세요. 받침에 고인 물은 바로 버리고, 펄라이트를 섞어 물이 잘 빠지게 하세요.',
+    high: '바싹 말리면 안 되지만 젖어 있어도 안 돼요. 겉흙이 마르기 시작하면 흠뻑 주고, 받침에 고인 물은 바로 버리세요.'
+  },
   mid: '화분 아래로 물이 나올 때까지 흠뻑 주고, 30분 뒤 받침에 남은 물을 버리세요.',
   strong: '흙이 바싹 마르지 않게 챙기는 것이 더 중요해요. 물을 자주 줘도 되지만 배수 구멍은 막히지 않게 하세요.'
 }
 
 // 초보자가 바로 따라 할 수 있는 세 가지 행동
-export function rootActions(info) {
+// 뿌리 안내에 쓸 물 요구. 다육 종류는 늘 속까지 말리고, 성장기에 촉촉해야 하는 식물은 겨울에도 속까지 말리지 않습니다.
+export function rootNeed(plant, current, growing) {
+  if (climateFor(plant).key === 'succulent') return 'low'
+  return current === 'low' && growing === 'high' ? 'mid' : current
+}
+
+// need는 beginner.js의 물 요구(low·mid·high)입니다. 과습에 약해도 촉촉한 흙이 필요한 식물이 있어 함께 봅니다.
+export function rootActions(info, need = 'mid') {
   if (info.soilless) return [
     ['화분', '화분과 흙이 필요 없어요. 철사나 나무에 걸어 두거나 받침 위에 올려 두세요.'],
     ['물', '잎 전체에 물을 뿌리거나 잠깐 담갔다가, 몇 시간 안에 마르도록 바람이 통하는 곳에 두세요.'],
@@ -202,7 +262,7 @@ export function rootActions(info) {
       ? '중심 뿌리가 곧게 내려갈 수 있도록 바닥이 납작한 접시형 화분은 피하고, 어느 정도 깊이가 있는 화분을 고르세요.'
       : aerialOnly ? '식물에 비해 작은 화분을 쓰고, 흙 대신 바크나 틈이 많은 흙을 쓰세요. 큰 화분은 속이 잘 마르지 않아요.'
         : potTips[info.depth]],
-    ['물', waterTips[info.wet]],
+    ['물', info.wet === 'weak' ? waterTips.weak[need] : waterTips[info.wet]],
     ['분갈이', rootRepots[info.repot][1]]
   ]
 }

@@ -15,7 +15,7 @@ import { weatherAlerts, mergeAlerts, exposureFor, parseForecast, forecastSummary
 import { suggestPlants, chosung } from './extras.js'
 import morePlants from './more-plants.js'
 import { plantFacets, facetFilters, facetLabels } from './plant-traits.js'
-import { rootInfo, rootForms, rootDepths, rootWets, rootRepots, rootActions, rootShapes } from './roots.js'
+import { rootInfo, rootNeed, rootForms, rootDepths, rootWets, rootRepots, rootActions, rootShapes, rootGuides } from './roots.js'
 import { beginnerInfo, diagnose, recommendPlants, symptoms, waterNeed, firstMonthSteps } from './beginner.js'
 
 assert.equal(plants.length, 20)
@@ -60,6 +60,12 @@ assert(indoorPlants.some(({ name }) => name === '필로덴드론 버킨'))
   assert.equal(rootsOf('Dracaena sanderiana').wet, 'strong')
   assert.equal(rootsOf('Cyperus alternifolius').wet, 'strong')
   assert.equal(rootsOf('Phalaenopsis amabilis').form, 'aerial')
+  assert.equal(rootNeed({ scientific: 'Goeppertia makoyana', group: '관엽' }, 'low', 'high'), 'mid')
+  assert.equal(rootNeed({ scientific: 'Zamioculcas zamiifolia', group: '다육·선인장' }, 'mid', 'mid'), 'low')
+  assert.equal(rootsOf('Zamioculcas zamiifolia').refs.length, 2)
+  assert.equal(rootsOf('Unknownus plantus', '고사리').refs.length, 0)
+  assert.notEqual(rootActions(rootsOf('Goeppertia orbifolia'), 'high')[1][1], rootActions(rootsOf('Lithops spp.'), 'low')[1][1])
+  assert([...rootGuides, ...rootsOf('Lithops spp.').refs].every(([label, url, text]) => label && URL.canParse(url) && url.startsWith('https://') && text))
   assert.equal(rootsOf('Unknownus plantus', '고사리').estimated, true)
   assert.equal(rootsOf('Unknownus plantus', '고사리').form, 'rhizome')
   assert.equal(rootInfo({ name: '이름만 있는 식물' }).estimated, true)
@@ -68,7 +74,7 @@ assert(indoorPlants.some(({ name }) => name === '필로덴드론 버킨'))
     const info = rootInfo(plant, recommendationFor(plant).profile)
     assert(!info.estimated, `${plant.name} 뿌리 자료 없음`)
     assert(rootForms[info.form] && rootDepths[info.depth] && rootWets[info.wet] && rootRepots[info.repot], plant.name)
-    assert.equal(rootActions(info).length, 3)
+    for (const need of ['low', 'mid', 'high']) assert(rootActions(info, need).length === 3 && rootActions(info, need).every(([, text]) => typeof text === 'string'), plant.name)
     assert(rootShapes(info).length && rootShapes(info).every(([tag, { d }]) => tag === 'path' && !/NaN|undefined/.test(d)), plant.name)
   }
 }
@@ -302,6 +308,8 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
     await page.getByRole('button', { name: '몬스테라 상세', exact: true }).click()
     assert.match(await page.locator('#detail-roots').innerText(), /뿌리 모양[\s\S]*공기뿌리형[\s\S]*뻗는 깊이[\s\S]*과습[\s\S]*이렇게 해 주세요/)
     assert.equal(await page.locator('#detail-roots svg.root-picture').count(), 1)
+    assert.match(await page.locator('#detail-roots').innerText(), /이 식물의 뿌리를 설명한 자료[\s\S]*위스콘신대/)
+    assert.equal(await page.locator('#detail-roots .root-links a').count(), rootInfo({ scientific: 'Monstera deliciosa' }).refs.length + rootGuides.length)
     assert.match(await page.locator('#care-guide').innerText(), /겨울 최저온도/)
     assert.match(await page.locator('#care-guide').innerText(), /공중 습도/)
     assert.match(await page.locator('#care-guide').innerText(), /Lux/)
@@ -344,7 +352,7 @@ if (dependencies && process.env.PLANT_FIT_BROWSER) {
     await page.getByRole('button', { name: '인도고무나무 상세', exact: true }).click()
     assert.match(await page.locator('#care-guide').innerText(), /물주기|계절 관리/)
     assert.match(await page.locator('#care-guide').innerText(), /겨울 실내 관리 참고/)
-    assert.equal(await page.locator('#plant-detail a').count(), await page.locator('#care-source a[target=_blank][rel=noreferrer]').count())
+    assert.equal(await page.locator('#plant-detail a').count(), await page.locator('#plant-detail a[target=_blank][rel=noreferrer]').count())
     await page.locator('#close-detail').click()
     await page.getByRole('button', { name: '인도고무나무 상세', exact: true }).click()
     await page.locator('#add-detail').click()
